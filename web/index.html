@@ -119,12 +119,19 @@
   <details class="blatt"><summary>30-Tage-Verlauf</summary>
     <canvas id="verlauf30"></canvas>
   </details>
-  <details class="blatt"><summary>Letzter Alarm und Fehlalarme</summary>
+  <details class="blatt"><summary>Rückblick: Alarme und Fehlalarme (30 Tage)</summary>
     <div id="alarminfo"></div>
+    <div id="ruecklist" style="padding-bottom:12px"></div>
+  </details>
+  <details class="blatt"><summary>Lagebericht als eine Datei (offline, druckbar)</summary>
+    <div style="font-size:.82rem;color:#c9d1d9;padding-bottom:12px;line-height:1.5">
+      <a style="color:#58a6ff" href="bericht">bericht</a> — eine einzige HTML-Seite mit Skala,
+      Bereichen und allen Quellen. Funktioniert ohne Netz und lässt sich ausdrucken.
+    </div>
   </details>
   <details class="blatt"><summary>App installieren</summary>
     <div id="alarminfo2" style="font-size:.82rem;color:#c9d1d9;line-height:1.5;padding-bottom:12px">
-      <a href="app.apk" style="color:#58a6ff">lagewarn-debug.apk</a> — Ortungsdienst läuft dauerhaft im Hintergrund,
+      <a href="app.apk" style="color:#58a6ff">lagewarn-1.1.apk</a> — Ortungsdienst läuft dauerhaft im Hintergrund,
       Pusht sofort über Verbindung (SSE), meldet Verbindungsabriss und klingelt bei Stufe 2 oder höher bis zur Bestätigung.
     </div>
   </details>
@@ -288,10 +295,31 @@ document.getElementById('btnTeilen').onclick = async () => {
   catch (e) { try { await navigator.clipboard.writeText(t + ' ' + location.href); toast('In die Zwischenablage kopiert'); } catch (e2) { toast('Teilen nicht möglich'); } }
 };
 
+async function ladeRueckblick() {
+  try {
+    const r = await fetch('./api/rueckblick?tage=30', { cache: 'no-store' });
+    const d = await r.json();
+    const box = document.getElementById('ruecklist');
+    box.innerHTML = '';
+    d.alarme.slice(0, 40).forEach(a => {
+      const z = el('div', '', new Date(a.ts * 1000).toLocaleString('de-DE') + ' · Stufe ' + a.stufe);
+      z.style.cssText = 'font-size:.78rem;color:#8b949e;margin-top:6px';
+      box.appendChild(z);
+      if (a.text && a.text !== 'Stufe gestiegen') {
+        const t = el('div', '', a.text.slice(0, 500));
+        t.style.cssText = 'font-size:.78rem;color:#c9d1d9;white-space:pre-line';
+        box.appendChild(t);
+      }
+    });
+    if (!d.alarme.length) box.appendChild(el('div', '', 'Keine Alarme in 30 Tagen.'));
+  } catch (e) { }
+}
+
 lade(); strom();
 setInterval(lade, 60000);
 window.addEventListener('resize', () => { if (daten) { zeichneVerlauf(); if (karte) karte.invalidateSize(); } });
 document.querySelectorAll('details.blatt').forEach(d => d.addEventListener('toggle', () => {
+  if (d.open && d.querySelector('#ruecklist')) ladeRueckblick();
   if (d.open && d.querySelector('#verlauf30')) ladeVerlauf30();
   if (d.open && karte) setTimeout(() => karte.invalidateSize(), 100);
 }));

@@ -13,23 +13,52 @@ https://v53970.1blu.de/lagewarn/.
   GET  /lagewarn/app.apk       Android-App
   GET  /lagewarn/health        Lebenszeichen
 """
+import html
 import json
 import os
 import sqlite3
 import time
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASIS = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASIS, 'lage.db')
 WEB = os.path.join(BASIS, 'web', 'index.html')
-APK = os.path.join(BASIS, 'lagewarn-debug.apk')
+APK = os.path.join(BASIS, 'lagewarn.apk')
 PORT = int(os.environ.get('LAGEWARN_PORT', '8777'))
 HOST = '0.0.0.0'
 STUFEN_TEXT = ['Ruhig', 'Beobachten', 'Erhöht', 'Hoch', 'Kritisch']
 STUFEN_KURZ = ['ruhig', 'beobachten', 'erhoeht', 'hoch', 'kritisch']
 GRUPPEN = [('cyber', 'Cyber'), ('netz', 'Netz und eigene Systeme'),
            ('natur', 'Natur und Bevölkerung'), ('militaer', 'Militär und Weltlage')]
+
+
+_post_schluessel = {}
+_post_sperre = threading.Lock()
+
+
+def post_erlaubt(ip, max_pro_minute=12):
+    jetzt = time.time()
+    with _post_sperre:
+        liste = [t for t in _post_schluessel.get(ip, []) if jetzt - t < 60]
+        if len(liste) >= max_pro_minute:
+            _post_schluessel[ip] = liste
+            return False
+        liste.append(jetzt)
+        _post_schluessel[ip] = liste
+        return True
+
+
+def lade_rueckblick(tage):
+    c = sqlite3.connect(DB, timeout=20)
+    grenze = time.time() - tage * 86400
+    alarme = [{'ts': r[0], 'stufe': r[1], 'text': r[2]}
+              for r in c.execute('SELECT ts, stufe, text FROM alarme WHERE ts>=? ORDER BY ts DESC LIMIT 200',
+                                 (grenze,))]
+    feedback = c.execute('SELECT COUNT(*) FROM feedback WHERE ts>=?', (grenze,)).fetchone()[0]
+    c.close()
+    return {'tage': tage, 'alarme': alarme, 'fehlalarme': feedback}
 
 
 def roh_wert(c, name, standard=None):
@@ -102,6 +131,51 @@ def lade_verlauf(tage):
         eimer[schluessel] = [ts, s, cy, ne, na, mi]
     c.close()
     return [[e[0], e[1], e[2], e[3], e[4], e[5]] for e in eimer.values()]
+
+
+def baue_bericht():
+    """Selbsttragender HTML-Lagebericht (offline lesbar, druckbar)."""
+    lage = lade_lage()
+    farben = ['#2ea043', '#d29922', '#f0883e', '#e5534b', '#ff4d6d']
+    stand = time.strftime('%d.%m.%Y %H:%M:%S', time.localtime(lage['stand'] or time.time()))
+    kopf = (
+        '<!doctype html><html lang="de"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<title>Lagebericht - Lagewarn</title>'
+        '<style>body{font-family:system-ui,sans-serif;background:#fff;color:#111;margin:24px;max-width:760px}'
+        'h1{font-size:1.4rem}h2{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:#666;margin-top:22px}'
+        '.skala{font-size:2.6rem;font-weight:800;color:%s}'
+        '.gr{display:flex;justify-content:space-between;border-bottom:1px solid #ddd;padding:6px 0}'
+        '.q{margin:4px 0}.st{font-weight:700}.lbl{font-size:.7rem;border:1px solid #999;border-radius:9px;padding:1px 5px}'
+        'small{color:#666}</style></head><body>'
+        '<h1>Lagewarn - Lagebericht</h1>'
+        '<p>Stand: %s</p>'
+        '<h2>Warnstufe</h2>'
+        '<div class="skala">Stufe %d - %s</div>'
+        '<p><small>Skala: 0 ruhig - 1 beobachten - 2 erhoeht (Alarm) - 3 hoch - 4 kritisch</small></p>'
+        '<h2>Bereiche</h2>'
+    ) % (farben[lage['stufe']], html.escape(stand), lage['stufe'], html.escape(lage['stufe_text']))
+    teile = [kopf]
+    for g in lage['gruppen']:
+        teile.append('<div class="gr"><span>%s</span><span><b>%s</b> (Stufe %s)</span></div>'
+                     % (html.escape(g['name']), html.escape(g['text']), g['stufe']))
+    teile.append('<h2>Quellen</h2>')
+    for q in lage['quellen']:
+        lvl = '-' if q['level'] is None else str(q['level'])
+        marke = 'labor' if q['labor'] else ('blind' if q['status'] == 'blind' else '')
+        teile.append('<div class="q"><span class="st">[%s] %s</span> %s <span class="lbl">%s</span>'
+                     % (lvl, html.escape(q['label']), html.escape(q['text']), marke))
+        if q.get('url'):
+            teile.append(' <small>%s</small>' % html.escape(q['url']))
+        teile.append('</div>')
+    if lage.get('letzter_alarm'):
+        la = lage['letzter_alarm']
+        teile.append('<h2>Letzter Alarm</h2><p>%s - Stufe %s<br><small>%s</small></p>'
+                     % (html.escape(time.strftime('%d.%m.%Y %H:%M', time.localtime(la['ts']))),
+                        la['stufe'], html.escape(la['text'])))
+    teile.append('<hr><p><small>Erzeugt von Lagewarn (https://v53970.1blu.de/lagewarn/). '
+                 'Lagebild, keine Vorhersage. Dieser Bericht funktioniert ohne Netz.</small></p></body></html>')
+    return ''.join(teile)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -190,6 +264,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._sende(500, json.dumps({'fehler': str(e)}).encode(), 'application/json')
             return
+        if pfad.startswith('/api/rueckblick'):
+            try:
+                q = parse_qs(ab or '')
+                tage = float((q.get('tage') or ['30'])[0])
+                self._sende(200, json.dumps(lade_rueckblick(tage), ensure_ascii=False).encode(),
+                            'application/json; charset=utf-8')
+            except Exception as e:
+                self._sende(500, json.dumps({'fehler': str(e)}).encode(), 'application/json')
+            return
+        if pfad == '/bericht':
+            try:
+                self._sende(200, baue_bericht().encode('utf-8'), 'text/html; charset=utf-8')
+            except Exception as e:
+                self._sende(500, ('Fehler: ' + str(e)).encode(), 'text/plain')
+            return
         if pfad.startswith('/api/verlauf'):
             try:
                 q = parse_qs(ab or '')
@@ -205,7 +294,15 @@ class Handler(BaseHTTPRequestHandler):
         pfad = self.path.split('?')[0]
         if pfad.startswith('/lagewarn'):
             pfad = pfad[len('/lagewarn'):]
-        daten = self._lies_json()
+        daten = self._lies_json()          # Body immer zuerst lesen, sonst bleibt er im Puffer
+        self.close_connection = True
+        herkunft = self.headers.get('Origin', '')
+        if herkunft and herkunft.split('//')[-1].split('/')[0] != self.headers.get('Host', ''):
+            self._sende(403, b'{"fehler":"herkunft"}', 'application/json')
+            return
+        if not post_erlaubt(self.client_address[0]):
+            self._sende(429, b'{"fehler":"zu viel"}', 'application/json')
+            return
         if pfad == '/api/feedback':
             try:
                 c = sqlite3.connect(DB, timeout=20)

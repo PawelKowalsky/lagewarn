@@ -1,0 +1,16 @@
+Lagewarn bündelt 20 offene Quellen zu einem Lagebild und einer Warnskala von 0 (ruhig) bis 4 (kritisch).
+
+Bereiche: Cyber, Netz und eigene Dienste, Natur und Bevölkerung, Militär und Weltlage.
+
+Funktionen:
+- Quellen: BSI CERT-Bund, CERT-EU, CISA KEV, EPSS, NINA MOWAS, DWD, USGS, BfS-Ortsdosisleistung, Wikipedia-Aufrufe, GDELT, OpenSky, Märkte (Öl/Gold/VIX), Polymarket, Netzfrequenz, IODA, Cloudflare Radar und eigene Erreichbarkeitsproben
+- Sofortige Meldung per Server-Sent-Events, kein Abfrageintervall
+- Stufe 2 oder höher: Alarmton und Vibration alle 15 Sekunden, bis bestätigt
+- Warnkette unterbrochen: Meldung, wenn Haupt- und Zweitserver schweigen
+- Nachtruhe 23–7 Uhr: Stufe 1 bleibt still, ab Stufe 2 klingelt es
+- Homescreen-Widget mit Stufe und Farbe
+- Lokales Protokoll (langes Drücken auf die Anzeige) funktioniert ohne Netz
+- Keine Play-Dienste, keine Konten, kein Tracking
+
+Die Webseite zeigt dieselbe Lage mit Begründung, Quellenlink, Karte und 30-Tage-Verlauf.
+Kein Vorhersagemodell: Lagebild mit Minuten bis Stunden Vorlauf. Lizenz MIT.

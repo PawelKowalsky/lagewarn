@@ -161,10 +161,26 @@ public class AlarmService extends Service {
             }
             letzteStufe = stufe;
             getSharedPreferences("lagewarn", MODE_PRIVATE).edit().putInt("stufe", stufe).apply();
+            protokolliere(stufe, text);
             sendeWidget(stufe, text);
         } catch (Exception e) {
             // kaputte Nutzlast ignorieren
         }
+    }
+
+    void protokolliere(int stufe, String text) {
+        try {
+            SharedPreferences p = getSharedPreferences("lagewarn", MODE_PRIVATE);
+            JSONArray arr = new JSONArray(p.getString("log", "[]"));
+            JSONObject o = new JSONObject();
+            o.put("stufe", stufe);
+            o.put("text", text);
+            o.put("zeit", new SimpleDateFormat("dd.MM. HH:mm", Locale.GERMAN).format(new Date()));
+            JSONArray neu = new JSONArray();
+            neu.put(o);
+            for (int i = 0; i < arr.length() && neu.length() < 50; i++) neu.put(arr.get(i));
+            p.edit().putString("log", neu.toString()).apply();
+        } catch (Exception e) { }
     }
 
     boolean inDerNacht() {

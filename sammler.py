@@ -50,6 +50,19 @@ GRUPPEN = [
     ('militaer', 'Militär und Weltlage'),
 ]
 
+# Orte im Umkreis von etwa 200 km um Hamburg (fuer lokale Warnbewertung)
+UMKREIS = (
+    'hamburg', 'schleswig-holstein', 'nordfriesland', 'dithmarschen', 'steinburg',
+    'pinneberg', 'segeberg', 'stormarn', 'herzogtum lauenburg', 'ostholstein', 'plön',
+    'rendsburg', 'kiel', 'lübeck', 'neumünster', 'flensburg', 'schleswig', 'cuxhaven',
+    'stade', 'harburg', 'lüneburg', 'uelzen', 'heidekreis', 'rotenburg', 'verden',
+    'diepholz', 'bremen', 'bremerhaven', 'emsland', 'vechta', 'cloppenburg', 'oldenburg',
+    'delmenhorst', 'osnabrück', 'ludwigslust', 'parchim', 'schwerin', 'nordwestmecklenburg',
+    'rostock', 'güstrow', 'wismar', 'peine', 'wolfsburg', 'gifhorn', 'osnabrücker',
+)
+
+OTHER_HEALTH = os.environ.get('LAGEWARN_OTHER', '')
+
 FREMDZIELE = [
     'https://www.google.com/generate_204',
     'https://www.cloudflare.com/',
@@ -417,38 +430,90 @@ def q_polymarket():
                 url='https://polymarket.com/markets?_q=war', basis='pm_esk', basis_wert=summe)
 
 
+def nina_details(ids):
+    """CAP-Details je Warnung: Liefert areaDesc-Text (Ortsnamen) je id."""
+    def eins(wid):
+        try:
+            d = json.loads(hole('https://warnung.bund.de/api31/warnings/%s.json' % wid, 15))
+            teile = []
+            for inf in d.get('info', []) or []:
+                for a in inf.get('area', []) or []:
+                    teile.append((a.get('areaDesc') or ''))
+            return wid, ' '.join(teile).lower()
+        except Exception:
+            return wid, ''
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        return dict(ex.map(eins, ids))
+
+
 def q_nina_mowas():
     d = json.loads(hole('https://warnung.bund.de/api31/mowas/mapData.json', 20))
     sev = [x.get('severity', '') for x in d if isinstance(x, dict)]
     ext, sev2, mod, mino = (sev.count('Extreme'), sev.count('Severe'),
                              sev.count('Moderate'), sev.count('Minor'))
+    hoch = [x for x in d if isinstance(x, dict) and x.get('severity') in ('Moderate', 'Severe', 'Extreme')]
+    det = nina_details([x['id'] for x in hoch]) if hoch else {}
+    lokal = [x for x in hoch
+             if any(u in (det.get(x.get('id'), '') or '') for u in UMKREIS)]
+    l_ext = sum(1 for x in lokal if x.get('severity') == 'Extreme')
+    l_sev = sum(1 for x in lokal if x.get('severity') == 'Severe')
+    l_mod = sum(1 for x in lokal if x.get('severity') == 'Moderate')
     lv = 0
-    if ext >= 1:
+    if l_ext >= 1:
         lv = 3
-    elif sev2 >= 1:
+    elif l_sev >= 1:
         lv = 2
-    elif mod >= 1:
+    elif l_mod >= 1:
         lv = 1
-    text = ('BBK/NINA MOWAS: %d aktive Warnungen (extrem %d, schwer %d, mittel %d, gering %d).'
-            % (len(d), ext, sev2, mod, mino))
-    return dict(level=lv, wert='%d aktiv' % len(d), text=text, url='https://warnung.bund.de/')
+    text = ('BBK/NINA MOWAS: bundesweit %d aktiv (extrem %d, schwer %d, mittel %d, gering %d); '
+            'im Umkreis Hamburg %d: extrem %d, schwer %d, mittel %d.'
+            % (len(d), ext, sev2, mod, mino, len(lokal), l_ext, l_sev, l_mod))
+    return dict(level=lv, wert='lokal %d / gesamt %d' % (len(lokal), len(d)), text=text,
+                url='https://warnung.bund.de/')
 
 
 def q_nina_dwd():
     d = json.loads(hole('https://warnung.bund.de/api31/dwd/mapData.json', 20))
     sev = [x.get('severity', '') for x in d if isinstance(x, dict)]
     ext, sev2 = sev.count('Extreme'), sev.count('Severe')
+    hoch = [x for x in d if isinstance(x, dict) and x.get('severity') in ('Severe', 'Extreme')]
+    det = nina_details([x['id'] for x in hoch]) if hoch else {}
+    lokal = [x for x in hoch if any(u in (det.get(x.get('id'), '') or '') for u in UMKREIS)]
+    l_ext = sum(1 for x in lokal if x.get('severity') == 'Extreme')
+    l_sev = sum(1 for x in lokal if x.get('severity') == 'Severe')
     lv = 0
-    if ext >= 3:
-        lv = 3
-    elif ext >= 1:
+    if l_ext >= 1 or l_sev >= 3:
         lv = 2
-    elif sev2 >= 15:
-        lv = 2
-    elif sev2 >= 6:
+    elif l_sev >= 1:
         lv = 1
-    text = 'DWD-Wetterwarnungen über NINA: %d aktiv (extrem %d, schwer %d).' % (len(d), ext, sev2)
-    return dict(level=lv, wert='%d aktiv' % len(d), text=text, url='https://warnung.bund.de/')
+    text = ('DWD-Wetterwarnungen über NINA: bundesweit %d aktiv (extrem %d, schwer %d); '
+            'im Umkreis Hamburg %d (extrem %d, schwer %d).'
+            % (len(d), ext, sev2, len(lokal), l_ext, l_sev))
+    return dict(level=lv, wert='lokal %d / gesamt %d' % (len(lokal), len(d)), text=text,
+                url='https://warnung.bund.de/')
+
+
+def q_gegenstelle():
+    if not OTHER_HEALTH:
+        return dict(level=0, wert='nicht konfiguriert',
+                    text='Gegeninstanz nicht konfiguriert (LAGEWARN_OTHER).')
+    basis = OTHER_HEALTH.rstrip('/')
+    d = json.loads(hole(basis + '/health', 8))
+    if not d.get('ok'):
+        raise RuntimeError('kein ok')
+    stufe = None
+    try:
+        lage = json.loads(hole(basis + '/api/lage', 10))
+        stufe = lage.get('stufe')
+    except Exception:
+        lage = {}
+    text = 'Zweitinstanz antwortet'
+    if stufe is not None:
+        text += ', meldet Stufe %s (%s)' % (stufe, lage.get('stufe_text', ''))
+        if lage.get('blind'):
+            text += '; dort blind: ' + ', '.join(lage.get('blind'))
+    text += '.'
+    return dict(level=0, wert='ok', text=text, url='')
 
 
 def q_usgs():
@@ -773,7 +838,31 @@ QUELLEN = [
     ('netzfrequenz', 'netz', 'Netzfrequenz Kontinentaleuropa', q_netzfrequenz, False, 30),
     ('ioda', 'netz', 'IODA Internet-Ausfälle', q_ioda, False, 10),
     ('cf_radar', 'netz', 'Cloudflare Radar Anomalien', q_cf_radar, False, 10),
+    ('gegenstelle', 'netz', 'Zweitinstanz (Gegenprobe)', q_gegenstelle, False, 2),
 ]
+
+
+def perzentil_stufe(name, wert, tage=30, min_n=120):
+    """Selbstkalibrierung: Rang des aktuellen Wertes in der eigenen 30-Tage-Historie."""
+    jetzt = time.time()
+    c = db()
+    try:
+        werte = [w for (w,) in c.execute(
+            'SELECT wert FROM basiswerte WHERE name=? AND ts>=? AND wert IS NOT NULL',
+            (name, jetzt - tage * 86400))]
+    finally:
+        c.close()
+    if len(werte) < min_n:
+        return 0, None
+    kleiner = sum(1 for w in werte if w < wert)
+    rang = kleiner / len(werte)
+    if rang >= 0.995:
+        return 3, rang
+    if rang >= 0.97:
+        return 2, rang
+    if rang >= 0.90:
+        return 1, rang
+    return 0, rang
 
 
 def hole_quelle(qid, gruppe, label, fn, labor_vorgabe, ttl_min):
@@ -804,6 +893,15 @@ def hole_quelle(qid, gruppe, label, fn, labor_vorgabe, ttl_min):
                  status=status, labor=1 if r.get('labor') else 0,
                  basis=r.get('basis') or r.get('basis_name'),
                  basis_wert=r.get('basis_wert'), geo=r.get('geo'), cache=False)
+        if e['basis'] and e['basis_wert'] is not None and isinstance(e['level'], (int, float)):
+            try:
+                pl, rang = perzentil_stufe(e['basis'], float(e['basis_wert']))
+                if pl > e['level']:
+                    e['level'] = pl
+                if rang is not None:
+                    e['text'] = (e['text'] or '') + ' Perzentil-Rang: %.1f. Perzentil (30 Tage).' % (rang * 100)
+            except Exception:
+                pass
         speicher = {k: v for k, v in e.items() if k != 'cache'}
         c = db()
         c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
@@ -817,9 +915,11 @@ def hole_quelle(qid, gruppe, label, fn, labor_vorgabe, ttl_min):
                  url='', status='blind', labor=1 if labor_vorgabe else 0,
                  basis=None, basis_wert=None, geo=None, cache=False)
         try:
+            # Blind-Ergebnis nur 5 Minuten cachen, damit bald erneut versucht wird
+            kurz = min(300, (ttl_min or 5) * 60)
             c = db()
             c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
-                      ('q:' + qid, zeit, json.dumps(e, ensure_ascii=False)))
+                      ('q:' + qid, zeit - (ttl_min or 5) * 60 + kurz, json.dumps(e, ensure_ascii=False)))
             c.commit()
             c.close()
         except Exception:

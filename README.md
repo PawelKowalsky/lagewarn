@@ -17,6 +17,11 @@ per Server-Sent-Events aufs Handy — inklusive Alarm, wenn die Verbindung selbs
 
 ![Lagewarn Webseite](docs/screenshot.png)
 
+**Deutsch** · [English](README_EN.md)
+
+Version 1.1: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Gegenprobe zwischen
+zwei Instanzen, Rückblick, Offline-Bericht, lokales Protokoll in der App, Rate-Limits.
+
 ---
 
 ## Was Lagewarn ist — und was nicht
@@ -58,7 +63,12 @@ Ehrlich benannte Grenzen:
 | **Karte** | Erdbeben (USGS), GDELT-Konflikte, Flugzeuge (OpenSky) auf OpenStreetMap |
 | **Verlauf** | 90 Tage Historie, 30-Tage-Diagramm |
 | **Fehlalarm-Meldung** | „War nichts" wird protokolliert und auf der Seite als Quote gezeigt |
-| **Android-App** | Vordergrunddienst mit SSE, Wiederholton bis „Bestätigt", Nachtruhe 23–7, Widget |
+| **Android-App** | Vordergrunddienst mit SSE, Wiederholton bis „Bestätigt", Nachtruhe 23–7, Widget, lokales Protokoll (langes Drücken) |
+| **Perzentil-Kalibrierung** | Ab 120 Messwerten zählt zusätzlich der Rang in der eigenen 30-Tage-Historie (≥90. Perzentil → 1, ≥97 → 2, ≥99,5 → 3) |
+| **Umkreis Hamburg** | NINA/DWD werden über die warneden Orte auf ca. 200 km um Hamburg gefiltert statt bundesweit |
+| **Gegenprobe** | Beide Instanzen prüfen einander per `/health`; Ausfall erscheint als „blind" und wird gemeldet |
+| **Rückblick** | Alle Alarme der letzten 30 Tage mit Begründung, Fehlalarmzahl |
+| **Offline-Bericht** | `/lagewarn/bericht`: eine einzige HTML-Datei mit Skala, Bereichen, Quellen — druckbar, ohne Netz |
 
 ---
 
@@ -93,6 +103,11 @@ bis zu 21 Tagen gebildet (mindestens 6 Werte), ersatzweise der Tagesmedian.
 GDELT ist sonntags ruhig, OpenSky nachts dünn, GitHub am Wochenende tot — ohne
 diese Baseline wären das dauernd „Anomalien".
 
+**Perzentil-Kalibrierung.** Zusätzlich zum Faktor zählt ab 120 gespeicherten Werten der
+Rang in der eigenen 30-Tage-Verteilung: ab dem 90. Perzentil Stufe 1, ab 97. Stufe 2,
+ab 99,5. Stufe 3. Damit stellen sich die Schwellen nach einigen Wochen selbst ein,
+statt an eingetippten Zahlen zu hängen.
+
 ---
 
 ## Die Quellen (20)
@@ -105,8 +120,8 @@ diese Baseline wären das dauernd „Anomalien".
 | 4 | GitHub Status (JSON) | Cyber | Betriebszustand | Ausfall des für Angriffe wichtigen Ökosystems |
 | 5 | GitHub PoC-Repos (`LABOR`) | Cyber | neue Repos mit CVE-Bezug/24 h | Exploit-Reife, Vorlauf |
 | 6 | EPSS (FIRST, JSON) | Cyber | CVEs mit ≥ 90 % Ausnutzungswahrscheinlichkeit | Prognose, die KEV erst später bestätigt |
-| 7 | NINA MOWAS (BBK, JSON) | Natur | aktive Warnungen nach Schwere | amtliche Bevölkerungs-Warnungen |
-| 8 | NINA DWD (JSON) | Natur | Wetterwarnungen nach Schwere | extrem nur bei Häufung |
+| 7 | NINA MOWAS (BBK, JSON) | Natur | aktive Warnungen, gefiltert auf Umkreis Hamburg | amtliche Bevölkerungs-Warnungen |
+| 8 | NINA DWD (JSON) | Natur | Wetterwarnungen, gefiltert auf Umkreis Hamburg | Wetter in Bayern erzeugt hier keine Stufe |
 | 9 | USGS significant earthquakes | Natur | Tagesmaximum der Magnitude | Großbeben |
 | 10 | BfS Ortsdosisleistung (WFS) | Natur | Median/Maximum µg/h, 1.560 Messstellen | radiologische Lage — Vorlauf vor jeder Meldung |
 | 11 | Wikipedia-Aufrufe (de) | Natur | Aufrufe 8 Krisenartikel vs. Vorwoche | Bevölkerungsreaktion, 10–60 min vor Medien |
@@ -119,6 +134,7 @@ diese Baseline wären das dauernd „Anomalien".
 | 18 | Netzfrequenz (Energy-Charts v1) | Netz | Hz, Abruf im 30-min-Cache | Frühsignal für Netzstress/Blackout |
 | 19 | IODA (Georgia Tech) | Netz | Ausfallereignisse/Stunde | weltweite Störungen aus BGP/Ping |
 | 20 | Cloudflare Radar (Token) | Netz | bestätigte Verkehrsanomalien/24 h | weltweite Ausfallmuster |
+| 21 | Zweitinstanz (Gegenprobe) | Netz | `/health` der anderen Instanz | Gegenprobe, Ausfall wird „blind" |
 
 Alle Quellen werden **mit Begründungstext, Messwert, Stufe und Link** gespeichert und
 in der Webseite/App einzeln aufklappbar angezeigt.
@@ -127,9 +143,9 @@ in der Webseite/App einzeln aufklappbar angezeigt.
 
 ## App herunterladen
 
-- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-debug.apk)
+- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.1.apk)
   (im Zweifel unter *Releases* → neueste Version → Assets)
-- Oder aus dem Repo: [`docs/lagewarn-debug.apk`](docs/lagewarn-debug.apk)
+- Oder aus dem Repo: [`docs/lagewarn-1.1.apk`](docs/lagewarn-1.1.apk)
 - Release-Seite: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
 - Installieren: Einstellungen → *Unbekannte Quellen zulassen* → APK öffnen.
 - Benötigt Android 8.0+ (API 26). Debug-Signatur, keine Play-Dienste, keine Google-Abhängigkeiten.
