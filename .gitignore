@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+lage.db
+lage.db-wal
+lage.db-shm
+android/local.properties
+android/.gradle/
+android/app/build/
+*.iml
+.idea/

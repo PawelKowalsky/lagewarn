@@ -1,0 +1,16 @@
+[Unit]
+Description=Lagewarn Dienst (Skala und Quellen auf 0.0.0.0:8777)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/lagewarn/server.py
+WorkingDirectory=/opt/lagewarn
+Restart=always
+RestartSec=2
+User=root
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

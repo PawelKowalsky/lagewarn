@@ -1,0 +1,10 @@
+[Unit]
+Description=Lagewarn Sammler (jede Minute, langsame Quellen gecacht)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/lagewarn/sammler.py
+WorkingDirectory=/opt/lagewarn
+Environment=LAGEWARN_MAIL=1
+TimeoutStartSec=300

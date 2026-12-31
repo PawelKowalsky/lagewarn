@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagewarn</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { color-scheme: dark; --bg:#0d1117; --card:#161b22; --line:#21262d; --text:#e6edf3;
+          --muted:#8b949e; --dim:#6e7681; --blue:#58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 16px 40px; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { padding: 18px 0 4px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 1.1rem; margin: 0; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; }
+  .stand { font-size: .76rem; color: var(--muted); }
+  .stand.alt { color: #d29922; }
+
+  /* Skala */
+  .skala { margin-top: 10px; }
+  .balken { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .balken div { height: 8px; border-radius: 4px; opacity: .22; transition: opacity .3s; }
+  .balken div.an { opacity: 1; }
+  .b0 { background:#2ea043 } .b1 { background:#d29922 } .b2 { background:#f0883e }
+  .b3 { background:#e5534b } .b4 { background:#ff4d6d }
+  .stufenLabel { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 4px; }
+  .stufenLabel span { font-size: .64rem; color: var(--dim); text-align: center; }
+  .stufenLabel span.an { color: var(--text); }
+  .haupt { display: flex; align-items: center; gap: 16px; margin: 14px 0 8px; }
+  .zahl { font-size: 3.4rem; font-weight: 800; line-height: .9; min-width: 1.1em; }
+  .hauptText b { font-size: 1.15rem; display: block; }
+  .hauptText small { color: var(--muted); font-size: .8rem; }
+
+  .blind { background:#2a1d1d; border:1px solid #6e3030; border-radius:8px; padding:9px 12px;
+           font-size:.8rem; margin:10px 0; }
+  .jacobs { margin-top: 6px; }
+
+  h2 { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+       margin: 26px 0 8px; font-weight: 600; }
+
+  /* Bereiche */
+  .bereich { display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+             background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+  .bereich .linie { width: 4px; align-self: stretch; border-radius: 2px; flex: none; }
+  .bereich .name { flex: 1; font-size: .9rem; }
+  .bereich .wert { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+  .bereich .wert b { color: var(--text); font-weight: 600; }
+
+  /* Quellen */
+  .q { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+  .q summary { list-style: none; cursor: pointer; padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
+  .q summary::-webkit-details-marker { display: none; }
+  .punkt { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .q .titel { flex: 1; font-size: .88rem; }
+  .q .wert { font-size: .76rem; color: var(--muted); white-space: nowrap; }
+  .q .pfeil { color: var(--dim); font-size: .8rem; margin-left: 2px; }
+  .q[open] .pfeil { transform: rotate(90deg); }
+  .q .seite { padding: 0 12px 12px 31px; font-size: .82rem; color: #c9d1d9; line-height: 1.45; }
+  .q .seite a { color: var(--blue); text-decoration: none; display: inline-block; margin-top: 6px; word-break: break-all; }
+  .lbl { font-size: .64rem; padding: 1px 6px; border-radius: 999px; background: #2b2f36; color: #d2a8ff;
+         letter-spacing: .04em; text-transform: uppercase; }
+  .gruppeTitel { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--dim);
+                 margin: 14px 0 6px; }
+
+  canvas { width: 100%; display: block; }
+  canvas#verlauf { height: 44px; margin-top: 8px; }
+  canvas#verlauf30 { height: 110px; margin-top: 10px; }
+
+  details.blatt { border-top: 1px solid var(--line); }
+  details.blatt > summary { cursor: pointer; font-size: .88rem; color: var(--text); padding: 12px 0;
+                            list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.blatt > summary::-webkit-details-marker { display: none; }
+  details.blatt > summary::after { content: "+"; color: var(--dim); font-size: 1rem; }
+  details.blatt[open] > summary::after { content: "–"; }
+  .karte { height: 300px; border-radius: 10px; border: 1px solid var(--line); margin-top: 6px; }
+  #alarminfo { font-size: .82rem; color: #c9d1d9; white-space: pre-line; padding-bottom: 12px; line-height: 1.5; }
+
+  .fuß { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line);
+         font-size: .74rem; color: var(--dim); line-height: 1.55; }
+  .fuß a { color: var(--blue); text-decoration: none; }
+  .aktionen { display: flex; gap: 8px; margin-top: 14px; }
+  .knp { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+         color: var(--text); font-size: .82rem; cursor: pointer; }
+  .knp:active { background: #21262d; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #21262d;
+           color: var(--text); padding: 9px 14px; border-radius: 8px; font-size: .82rem; display: none;
+           border: 1px solid #30363d; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Lagewarn</h1>
+    <div class="stand" id="stand">lade …</div>
+  </header>
+
+  <div class="skala">
+    <div class="balken" id="balken"></div>
+    <div class="stufenLabel" id="stufenLabel"></div>
+    <div class="haupt">
+      <div class="zahl" id="zahl">–</div>
+      <div class="hauptText"><b id="text">–</b><small id="zusatz"></small></div>
+    </div>
+    <canvas id="verlauf"></canvas>
+  </div>
+
+  <div id="blind" class="blind" style="display:none"></div>
+
+  <h2>Bereiche</h2>
+  <div id="gruppen"></div>
+
+  <h2>Quellen</h2>
+  <div id="quellen"></div>
+
+  <details class="blatt" style="margin-top:18px"><summary>Karte: Erdbeben, Konflikte, Flugverkehr</summary>
+    <div id="karte" class="karte"></div>
+  </details>
+  <details class="blatt"><summary>30-Tage-Verlauf</summary>
+    <canvas id="verlauf30"></canvas>
+  </details>
+  <details class="blatt"><summary>Letzter Alarm und Fehlalarme</summary>
+    <div id="alarminfo"></div>
+  </details>
+  <details class="blatt"><summary>App installieren</summary>
+    <div id="alarminfo2" style="font-size:.82rem;color:#c9d1d9;line-height:1.5;padding-bottom:12px">
+      <a href="app.apk" style="color:#58a6ff">lagewarn-debug.apk</a> — Ortungsdienst läuft dauerhaft im Hintergrund,
+      Pusht sofort über Verbindung (SSE), meldet Verbindungsabriss und klingelt bei Stufe 2 oder höher bis zur Bestätigung.
+    </div>
+  </details>
+
+  <div class="aktionen">
+    <button class="knp" id="btnFehl">War nichts (Fehlalarm melden)</button>
+    <button class="knp" id="btnTeilen">Teilen</button>
+  </div>
+
+  <div class="fuß">Stufen: 0 ruhig · 1 beobachten · 2 erhöht (Alarm) · 3 hoch · 4 kritisch.
+    Anhebung nach zwei gleichen Messungen, ab Stufe 2 sofort; Senkung nach drei.
+    Mehrere Quellen zusammen (Fusion) können eine Stufe ergeben. Laborquellen (Kennzeichen LABOR)
+    lösen keinen Alarm aus. Jede Einschätzung nennt Begründung und Quellenlink.</div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const FARBEN = ['#2ea043', '#d29922', '#f0883e', '#e5534b', '#ff4d6d'];
+const STUFEN = ['ruhig', 'beobachten', 'erhöht', 'hoch', 'kritisch'];
+let daten = null, karte = null, marker = [];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2200); }
+function farb(i) { return i == null ? '#484f58' : FARBEN[Math.min(4, Math.max(0, i))]; }
+
+function zeichne() {
+  if (!daten) return;
+  const s = daten.stufe;
+  const st = document.getElementById('stand');
+  st.textContent = 'Stand ' + (daten.stand ? new Date(daten.stand * 1000).toLocaleString('de-DE') : 'unbekannt') + (daten.alt ? ' · veraltet' : '');
+  st.className = 'stand' + (daten.alt ? ' alt' : '');
+
+  const balken = document.getElementById('balken'); balken.innerHTML = '';
+  const lab = document.getElementById('stufenLabel'); lab.innerHTML = '';
+  STUFEN.forEach((n, i) => {
+    const b = el('div', 'b' + i + (i <= s ? ' an' : '')); balken.appendChild(b);
+    lab.appendChild(el('span', i === s ? 'an' : '', String(i)));
+  });
+  const z = document.getElementById('zahl'); z.textContent = s; z.style.color = FARBEN[s];
+  document.getElementById('text').textContent = daten.stufe_text;
+  document.getElementById('zusatz').textContent = daten.gruppen.map(g => g.name.split(' ')[0] + ' ' + STUFEN[g.stufe]).join(' · ');
+
+  const bl = document.getElementById('blind');
+  if (daten.blind && daten.blind.length) {
+    bl.style.display = 'block';
+    bl.textContent = 'Blinder Fleck: ' + daten.blind_seit.map(b => b.id + ' (' + Math.round(b.seit / 60) + ' min)').join(', ');
+  } else bl.style.display = 'none';
+
+  const gr = document.getElementById('gruppen'); gr.innerHTML = '';
+  daten.gruppen.forEach(g => {
+    const k = el('div', 'bereich');
+    const linie = el('div', 'linie'); linie.style.background = FARBEN[g.stufe]; k.appendChild(linie);
+    k.appendChild(el('div', 'name', g.name));
+    const w = el('div', 'wert');
+    const b = el('b', '', STUFEN[g.stufe]); w.appendChild(b);
+    if (g.fusion >= 1.25 || g.tempo) w.appendChild(el('div', 'roh', 'Fusion ' + Number(g.fusion).toFixed(2) + (g.tempo ? ' · Tempo ' + (g.tempo > 0 ? '+' : '') + g.tempo : '')));
+    k.appendChild(w); gr.appendChild(k);
+  });
+
+  const qs = document.getElementById('quellen'); qs.innerHTML = '';
+  daten.gruppen.forEach(g => {
+    qs.appendChild(el('div', 'gruppeTitel', g.name));
+    daten.quellen.filter(q => q.gruppe === g.id).forEach(q => {
+      const d = el('details', 'q'), s2 = el('summary');
+      const p = el('span', 'punkt'); p.style.background = farb(q.level); s2.appendChild(p);
+      s2.appendChild(el('span', 'titel', q.label));
+      if (q.labor) s2.appendChild(el('span', 'lbl', 'Labor'));
+      s2.appendChild(el('span', 'wert', (q.level == null ? '—' : 'Stufe ' + q.level) + (q.status === 'blind' ? ' · blind' : '')));
+      s2.appendChild(el('span', 'pfeil', '›'));
+      d.appendChild(s2);
+      const seite = el('div', 'seite');
+      seite.appendChild(el('div', '', q.text));
+      if (q.wert) seite.appendChild(el('div', '', 'Messwert: ' + q.wert));
+      if (q.url) { const a = el('a', '', q.url); a.href = q.url; a.target = '_blank'; a.rel = 'noreferrer'; seite.appendChild(a); }
+      d.appendChild(seite); qs.appendChild(d);
+    });
+  });
+
+  document.getElementById('alarminfo').textContent = 'Alarme (30 Tage): ' + daten.alarme_30d + ' · gemeldete Fehlalarme: ' + daten.fehlalarme +
+    (daten.letzter_alarm ? '\n\nLetzter Alarm: ' + new Date(daten.letzter_alarm.ts * 1000).toLocaleString('de-DE') + ' (Stufe ' + daten.letzter_alarm.stufe + ')\n' + daten.letzter_alarm.text : '');
+
+  zeichneVerlauf(); zeichneKarte();
+}
+
+function zeichneVerlauf() {
+  const cv = document.getElementById('verlauf'); const w = cv.clientWidth, h = 44;
+  const dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, h);
+  const v = daten.verlauf || []; if (v.length < 2) return;
+  const t0 = v[0][0], t1 = v[v.length - 1][0];
+  const x = ts => (ts - t0) / Math.max(1, t1 - t0) * (w - 2) + 1;
+  const y = s => h - 5 - s / 4 * (h - 10);
+  for (let i = 1; i < v.length; i++) {
+    ctx.strokeStyle = FARBEN[v[i][1]]; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.moveTo(x(v[i - 1][0]), y(v[i - 1][1])); ctx.lineTo(x(v[i][0]), y(v[i][1])); ctx.stroke();
+  }
+}
+
+async function ladeVerlauf30() {
+  try {
+    const r = await fetch('./api/verlauf?tage=30', { cache: 'no-store' });
+    const v = await r.json();
+    const cv = document.getElementById('verlauf30'); const w = cv.clientWidth || 700, h = 110;
+    const dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr;
+    const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, w, h);
+    if (v.length < 2) return;
+    const t0 = v[0][0], t1 = v[v.length - 1][0];
+    const x = ts => (ts - t0) / Math.max(1, t1 - t0) * (w - 2) + 1;
+    const y = s => h - 8 - s / 4 * (h - 16);
+    for (const [idx, farbe] of [[1, '#e6edf3'], [2, '#58a6ff'], [3, '#d29922'], [4, '#2ea043'], [5, '#ff7b72']]) {
+      ctx.strokeStyle = farbe; ctx.lineWidth = idx === 1 ? 2 : 1; ctx.beginPath();
+      let erst = true;
+      for (const e of v) { const px = x(e[0]), py = y(e[idx]); erst ? ctx.moveTo(px, py) : ctx.lineTo(px, py); erst = false; }
+      ctx.stroke();
+    }
+  } catch (e) { }
+}
+
+function zeichneKarte() {
+  const box = document.getElementById('karte');
+  if (!karte) {
+    if (typeof L === 'undefined') return;
+    karte = L.map(box, { worldCopyJump: true }).setView([50, 10], 4);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 8, attribution: '© OpenStreetMap' }).addTo(karte);
+  }
+  marker.forEach(m => karte.removeLayer(m)); marker = [];
+  const farbe = { beben: '#e5534b', konflikt: '#f0883e', flug: '#58a6ff' };
+  (daten.geo || []).slice(0, 90).forEach(g => {
+    if (typeof g.lat !== 'number' || typeof g.lon !== 'number') return;
+    const m = L.circleMarker([g.lat, g.lon], { radius: g.typ === 'flug' ? 2 : 4, color: farbe[g.typ] || '#8b949e', fillOpacity: .7, weight: 1 });
+    m.bindPopup((g.titel || '') + (g.url ? '<br><a href="' + g.url + '" target="_blank">Quelle</a>' : ''));
+    m.addTo(karte); marker.push(m);
+  });
+}
+
+async function lade() {
+  try {
+    const r = await fetch('./api/lage', { cache: 'no-store' });
+    daten = await r.json(); daten.alt = false; zeichne();
+  } catch (e) {
+    if (daten) { daten.alt = true; zeichne(); } else document.getElementById('stand').textContent = 'Server nicht erreichbar';
+  }
+}
+
+function strom() {
+  try {
+    const es = new EventSource('./api/stream');
+    es.addEventListener('lage', ev => { try { daten = JSON.parse(ev.data); daten.alt = false; zeichne(); } catch (e) {} });
+    es.onerror = () => { es.close(); setTimeout(strom, 15000); };
+  } catch (e) { }
+}
+
+document.getElementById('btnFehl').onclick = async () => {
+  await fetch('./api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'war nichts (Stufe ' + (daten ? daten.stufe : '?') + ')' }) });
+  toast('Als Fehlalarm vermerkt.');
+  lade(); ladeVerlauf30();
+};
+document.getElementById('btnTeilen').onclick = async () => {
+  const t = 'Lagewarn: Stufe ' + daten.stufe + ' (' + daten.stufe_text + ') — ' + daten.gruppen.map(g => g.name + ' ' + g.stufe).join(', ');
+  try { await navigator.share({ title: 'Lagewarn', text: t, url: location.href }); }
+  catch (e) { try { await navigator.clipboard.writeText(t + ' ' + location.href); toast('In die Zwischenablage kopiert'); } catch (e2) { toast('Teilen nicht möglich'); } }
+};
+
+lade(); strom();
+setInterval(lade, 60000);
+window.addEventListener('resize', () => { if (daten) { zeichneVerlauf(); if (karte) karte.invalidateSize(); } });
+document.querySelectorAll('details.blatt').forEach(d => d.addEventListener('toggle', () => {
+  if (d.open && d.querySelector('#verlauf30')) ladeVerlauf30();
+  if (d.open && karte) setTimeout(() => karte.invalidateSize(), 100);
+}));
+</script>
+</body>
+</html>

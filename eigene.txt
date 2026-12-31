@@ -1,0 +1,3 @@
+# Eigene Dienste (Erreichbarkeitspruefung). Eigene Adressen eintragen.
+https://example.com/
+https://example.org/
