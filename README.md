@@ -1,3 +1,9 @@
+![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-green)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
+![Version 1.0.0](https://img.shields.io/badge/Version-1.0.0-blue)
+![API ohne Schlüssel](https://img.shields.io/badge/Quellen-20%20offene-lightgrey)
+
 # Lagewarn — Frühwarnsystem mit Warnskala 0–4
 
 **Offene Quellen bündeln, zu einer Skala verdichten, aufs Handy pushen, bevor es zu spät ist.**
