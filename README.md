@@ -103,6 +103,10 @@ bis zu 21 Tagen gebildet (mindestens 6 Werte), ersatzweise der Tagesmedian.
 GDELT ist sonntags ruhig, OpenSky nachts dünn, GitHub am Wochenende tot — ohne
 diese Baseline wären das dauernd „Anomalien".
 
+**Lernphase.** Solange die Historie einer Quelle kürzer als 12 Stunden ist, gilt sie als
+„Bezug lernt noch" und kann allein keine Stufe auslösen (Verhältnisquellen bleiben 0);
+die gleiche Stunde zählt erst, wenn sie aus mindestens zwei Kalendertagen stammt.
+
 **Perzentil-Kalibrierung.** Zusätzlich zum Faktor zählt ab 120 gespeicherten Werten der
 Rang in der eigenen 30-Tage-Verteilung: ab dem 90. Perzentil Stufe 1, ab 97. Stufe 2,
 ab 99,5. Stufe 3. Damit stellen sich die Schwellen nach einigen Wochen selbst ein,

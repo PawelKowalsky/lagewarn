@@ -16,8 +16,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Android SDK einrichten
-        uses: android-actions/setup-android@v3
+      # Das GitHub-Image bringt das Android-SDK bereits mit (ANDROID_HOME).
+      # android-actions/setup-android@v3 nicht verwenden: es installiert das
+      # abgekuendigte Paket 'tools' und scheitert mit "Failed to find package 'tools'".
+      - name: Android-SDK pruefen
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" || true
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
       - name: APK bauen
         working-directory: android
         run: |

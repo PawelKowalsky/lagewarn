@@ -139,13 +139,18 @@ def bezug(name, tage=21, min_n=10):
     if not zeilen:
         return None, 0, 'keine'
     lt = time.localtime(jetzt)
-    gleich = [w for ts, w in zeilen
+    gleich = [(ts, w) for ts, w in zeilen
               if time.localtime(ts).tm_wday == lt.tm_wday and time.localtime(ts).tm_hour == lt.tm_hour]
-    alle = [w for _, w in zeilen]
-    if len(gleich) >= 6:
-        return statistics.median(gleich), len(gleich), 'gleiche Stunde/Wochentag'
+    # Gleiche Stunde gilt erst, wenn sie aus mindestens zwei KALENDERTAGEN stammt
+    tage_gleich = len({time.strftime('%Y%m%d', time.localtime(ts)) for ts, _ in gleich})
+    if len(gleich) >= 6 and tage_gleich >= 2:
+        return statistics.median(w for _, w in gleich), len(gleich), 'gleiche Stunde/Wochentag'
+    alle = [(ts, w) for ts, w in zeilen]
     if len(alle) >= min_n:
-        return statistics.median(alle), len(alle), 'Tagesmedian'
+        spanne = (max(ts for ts, _ in alle) - min(ts for ts, _ in alle)) / 3600.0
+        if spanne >= 12:
+            return statistics.median(w for _, w in alle), len(alle), 'Tagesmedian'
+        return None, len(alle), 'lernt noch (%.0f h Historie)' % spanne
     return None, len(alle), 'keine'
 
 
