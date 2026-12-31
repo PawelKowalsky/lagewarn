@@ -121,9 +121,10 @@ in der Webseite/App einzeln aufklappbar angezeigt.
 
 ## App herunterladen
 
-- **Direkt:** [`lagewarn-debug.apk`](../../releases/latest/download/lagewarn-debug.apk)
+- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-debug.apk)
   (im Zweifel unter *Releases* → neueste Version → Assets)
 - Oder aus dem Repo: [`docs/lagewarn-debug.apk`](docs/lagewarn-debug.apk)
+- Release-Seite: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
 - Installieren: Einstellungen → *Unbekannte Quellen zulassen* → APK öffnen.
 - Benötigt Android 8.0+ (API 26). Debug-Signatur, keine Play-Dienste, keine Google-Abhängigkeiten.
 - Erlaubnisse: Internet, Benachrichtigungen, Vordergrunddienst, Benachrichtigung beim Gerätestart.
@@ -213,7 +214,7 @@ eindeutige Größe, eine Begründung für die Skala — und Test gegen Normalbet
 
 ## Lizenz
 
-MIT — siehe [LICENSE](LICENSE).Die Quelldaten gehören ihren Anbietern; deren
+MIT — siehe [LICENSE](LICENSE). Die Quelldaten gehören ihren Anbietern; deren
 Nutzungsbedingungen gelten weiter. Entwickelt mit [Hermes Agent](https://hermes-agent.nousresearch.com).
 
 ---
