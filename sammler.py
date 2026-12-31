@@ -655,6 +655,9 @@ def q_opensky():
 
 
 def q_netzfrequenz():
+    if os.environ.get('LAGEWARN_NETZFREQ', '1') == '0':
+        return dict(level=None, wert='aus', status='ohne_konfig',
+                    text='Netzfrequenz nur auf der Hauptinstanz abgefragt (hier abgeschaltet).')
     c = db()
     roh = c.execute('SELECT ts, wert FROM roh WHERE name=?', ('netzfreq',)).fetchone()
     c.close()
