@@ -576,7 +576,7 @@ def q_gdelt():
     if alt and alt[0] == kennung:
         try:
             z = json.loads(c.execute('SELECT wert FROM roh WHERE name=?', ('gdelt_zahlen',)).fetchone()[0])
-            if 'zahlen' not in z or 'roh' not in z['zahlen']:
+            if 'zahlen' not in z or 'roh' not in z['zahlen'] or 'entdoppelt' not in z['zahlen']:
                 z = None
         except Exception:
             z = None
@@ -586,31 +586,38 @@ def q_gdelt():
     else:
         roh_zip = hole(datei, 60)
         zz = zipfile.ZipFile(io.BytesIO(roh_zip))
-        konflikt = 0
-        gewicht = 0.0
-        je_land = {}
-        treffer = []
+        # Erst nach URL entdoppeln: GDELT fuehrt denselben Artikel mehrfach in
+        # verschiedenen Ereigniszeilen (Beispiel gesehen: 40 + 20 + 20 + 20 = 100
+        # Nennungen fuer ein und denselben Text). Gezaehlt wird je URL der hoechste Wert.
+        pro_url = {}
         for zeile in zz.read(zz.namelist()[0]).decode('utf-8', 'replace').splitlines():
             f = zeile.split('\t')
             if len(f) > 57 and f[29] == '4':
-                konflikt += 1
                 try:
                     n = float(f[31])
-                    gewicht += n
-                    je_land[f[53][:2]] = je_land.get(f[53][:2], 0.0) + n
                     lat, lon = float(f[56]), float(f[57])
                 except ValueError:
                     continue
-                if 0 < abs(lat) < 90 and 0 < abs(lon) < 180:
+                url = (f[60] if len(f) > 60 else '')[:200]
+                schluessel = url or ('id:' + f[0])
+                alt = pro_url.get(schluessel)
+                if alt is None or n > alt[0]:
                     titel = (f[60] if len(f) > 60 else '')[:90]
-                    treffer.append((float(f[31]), lat, lon, titel))
+                    pro_url[schluessel] = (n, f[53][:2], lat, lon, titel)
+        konflikt = len(pro_url)
+        gewicht = sum(v[0] for v in pro_url.values())
+        je_land = {}
+        for n, cc, lat, lon, titel in pro_url.values():
+            je_land[cc] = je_land.get(cc, 0.0) + n
+        treffer = [(v[0], v[2], v[3], v[4]) for v in pro_url.values()
+                   if 0 < abs(v[2]) < 90 and 0 < abs(v[3]) < 180]
         treffer.sort(reverse=True)
         geo = [dict(typ='konflikt', lat=t[1], lon=t[2], titel=t[3],
                     url=t[3] if t[3].startswith('http') else '') for t in treffer[:25]]
         deckel = 0.15 * gewicht
         bereinigt = sum(min(x, deckel) for x in je_land.values()) if je_land else gewicht
         spitze = max(je_land.items(), key=lambda kv: kv[1]) if je_land else ('', 0)
-        w = {'konflikt': konflikt, 'gewicht': bereinigt, 'roh': gewicht,
+        w = {'konflikt': konflikt, 'gewicht': bereinigt, 'roh': gewicht, 'entdoppelt': 1,
              'spitze': spitze[0], 'anteil': round(spitze[1] / gewicht, 2) if gewicht else 0,
              'datei': kennung}
         c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
@@ -619,11 +626,11 @@ def q_gdelt():
                   ('gdelt_zahlen', time.time(), json.dumps({'zahlen': w, 'geo': geo})))
         c.commit()
     c.close()
-    med, anzahl, wie = bezug('gdelt')
+    med, anzahl, wie = bezug('gdelt_url')
     gew = w['gewicht']
     verhaeltnis = (gew / med) if (med and med > 0) else None
     lv = faktor_zu_stufe(verhaeltnis, 1.5, 2.5, 4.0)
-    text = ('GDELT-Konfliktereignisse (Material Conflict), bereinigtes Gewicht: %.0f '
+    text = ('GDELT-Konfliktereignisse (Material Conflict, je URL entdoppelt), bereinigtes Gewicht: %.0f '
             '(roh %.0f, groesstes Land %s mit %.0f %%, gedeckelt auf 15 %%)'
             % (gew, w.get('roh', gew), w.get('spitze', '-'), w.get('anteil', 0) * 100))
     if verhaeltnis is not None:
@@ -632,7 +639,7 @@ def q_gdelt():
         text += ' — Bezug lernt noch (%d Werte)' % anzahl
     text += ' (%d Ereignisse im 15-Minuten-Export).' % w['konflikt']
     return dict(level=lv, wert='%.0f' % gew, text=text, geo=geo,
-                url='https://www.gdeltproject.org/', basis='gdelt', basis_wert=gew)
+                url='https://www.gdeltproject.org/', basis='gdelt_url', basis_wert=gew)
 
 
 def q_opensky():
