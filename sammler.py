@@ -636,22 +636,50 @@ def q_gdelt():
 
 
 def q_opensky():
-    url = ('https://opensky-network.org/api/states/all?lamin=47.0&lomin=5.0&lamax=55.5&lomax=15.5')
-    d = json.loads(hole(url, 35))
-    staaten = d.get('states') or []
-    in_der_luft = [s for s in staaten if not s[8]]
-    n = len(in_der_luft)
-    geo = []
-    for s in in_der_luft[:40]:
-        try:
-            geo.append(dict(typ='flug', lat=float(s[6]), lon=float(s[5]),
-                            titel=(s[1] or '').strip()[:12], url=''))
-        except (TypeError, ValueError):
-            pass
-    med, anzahl, wie = bezug('opensky')
+    """Luftraumdichte über Deutschland: adsb.lol (offen, ohne Quote).
+
+    Fallback: OpenSky (anonym nur 400 Credits/Tag — deshalb nicht als
+    Dauerquelle geeignet, sondern nur als Ersatz, wenn adsb.lol schweigt).
+    """
+    basisname = 'luftraum'
+    punkte = [(54.0, 10.0), (51.2, 10.5), (48.4, 11.0)]
+    sehens = {}
+    try:
+        for lat, lon in punkte:
+            u = 'https://api.adsb.lol/v2/point/%s/%s/250' % (lat, lon)
+            d = json.loads(hole(u, 20))
+            for a in d.get('ac', []) or []:
+                if a.get('lat') is not None and a.get('lon') is not None:
+                    sehens[a.get('hex')] = a
+    except Exception:
+        sehens = {}
+    if not sehens:
+        # Ersatzweg: OpenSky (anonym, knapp)
+        url = ('https://opensky-network.org/api/states/all?lamin=47.0&lomin=5.0&lamax=55.5&lomax=15.0')
+        d = json.loads(hole(url, 35))
+        staaten = d.get('states') or []
+        in_der_luft = [x for x in staaten if not x[8]]
+        n = len(in_der_luft)
+        geo = []
+        for x in in_der_luft[:40]:
+            try:
+                geo.append(dict(typ='flug', lat=float(x[6]), lon=float(x[5]),
+                                titel=(x[1] or '').strip()[:12], url=''))
+            except (TypeError, ValueError):
+                pass
+        quelle = 'OpenSky (Ersatz)'
+    else:
+        drin = [a for a in sehens.values()
+                if 47.0 <= a.get('lat', 0) <= 55.5 and 5.0 <= a.get('lon', 0) <= 15.0]
+        n = len(drin)
+        drin.sort(key=lambda a: -(a.get('gs') or 0))
+        geo = [dict(typ='flug', lat=a['lat'], lon=a['lon'],
+                    titel=(a.get('flight') or '').strip()[:12], url='') for a in drin[:40]]
+        quelle = 'adsb.lol'
+    med, anzahl, wie = bezug(basisname)
     verhaeltnis = (n / med) if med else None
     lv = None
-    text = 'OpenSky: %d Flugzeuge in der Luft über Deutschland' % n
+    text = '%d Flugzeuge in der Luft über Deutschland (%s)' % (n, quelle)
     if verhaeltnis is not None:
         text += ', Faktor %.2f gegen Bezug %.0f (%s)' % (verhaeltnis, med, wie)
         lv = 0
@@ -659,9 +687,11 @@ def q_opensky():
             lv = 2
         elif verhaeltnis > 2.0:
             lv = 1
+    else:
+        text += ' — Bezug lernt noch (%d Werte)' % anzahl
     text += ' (Labor: Luftraumdichte).'
-    return dict(level=lv, wert=str(n), text=text, url='https://opensky-network.org/',
-                labor=True, basis='opensky', basis_wert=n, geo=geo)
+    return dict(level=lv, wert=str(n), text=text, url='https://globe.adsb.lol/?lat=50&lon=10&zoom=5',
+                labor=True, basis=basisname, basis_wert=n, geo=geo)
 
 
 def q_netzfrequenz():
@@ -848,7 +878,7 @@ QUELLEN = [
     ('bfs_odl', 'natur', 'BfS Ortsdosisleistung', q_bfs_odl, False, 30),
     ('wikimedia', 'natur', 'Wikipedia Krisenartikel', q_wikimedia, False, 10),
     ('gdelt', 'militaer', 'GDELT Konfliktereignisse', q_gdelt, False, 5),
-    ('opensky', 'militaer', 'OpenSky Luftraumdichte (Labor)', q_opensky, True, 20),
+    ('opensky', 'militaer', 'Luftraumdichte Deutschland (Labor)', q_opensky, True, 5),
     ('pizza', 'militaer', 'Pizza-Index (Labor)', q_pizza, True, 60),
     ('maerkte', 'militaer', 'Märkte Öl/Gold/VIX (Vorlauf)', q_maerkte, False, 5),
     ('polymarket', 'militaer', 'Polymarket Eskalation (Vorlauf)', q_polymarket, False, 10),
@@ -933,8 +963,8 @@ def hole_quelle(qid, gruppe, label, fn, labor_vorgabe, ttl_min):
                  url='', status='blind', labor=1 if labor_vorgabe else 0,
                  basis=None, basis_wert=None, geo=None, cache=False)
         try:
-            # Blind-Ergebnis nur 5 Minuten cachen, damit bald erneut versucht wird
-            kurz = min(300, (ttl_min or 5) * 60)
+            # Blind-Ergebnis: schnelle Quellen nach 5 min neu, langsame im Takt (Quote!)
+            kurz = (ttl_min or 5) * 60 if (ttl_min or 5) >= 15 else min(300, (ttl_min or 5) * 60)
             c = db()
             c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
                       ('q:' + qid, zeit - (ttl_min or 5) * 60 + kurz, json.dumps(e, ensure_ascii=False)))
