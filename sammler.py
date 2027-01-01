@@ -576,7 +576,7 @@ def q_gdelt():
     if alt and alt[0] == kennung:
         try:
             z = json.loads(c.execute('SELECT wert FROM roh WHERE name=?', ('gdelt_zahlen',)).fetchone()[0])
-            if 'zahlen' not in z:
+            if 'zahlen' not in z or 'roh' not in z['zahlen']:
                 z = None
         except Exception:
             z = None
@@ -588,13 +588,16 @@ def q_gdelt():
         zz = zipfile.ZipFile(io.BytesIO(roh_zip))
         konflikt = 0
         gewicht = 0.0
+        je_land = {}
         treffer = []
         for zeile in zz.read(zz.namelist()[0]).decode('utf-8', 'replace').splitlines():
             f = zeile.split('\t')
             if len(f) > 57 and f[29] == '4':
                 konflikt += 1
                 try:
-                    gewicht += float(f[31])
+                    n = float(f[31])
+                    gewicht += n
+                    je_land[f[53][:2]] = je_land.get(f[53][:2], 0.0) + n
                     lat, lon = float(f[56]), float(f[57])
                 except ValueError:
                     continue
@@ -604,7 +607,12 @@ def q_gdelt():
         treffer.sort(reverse=True)
         geo = [dict(typ='konflikt', lat=t[1], lon=t[2], titel=t[3],
                     url=t[3] if t[3].startswith('http') else '') for t in treffer[:25]]
-        w = {'konflikt': konflikt, 'gewicht': gewicht, 'datei': kennung}
+        deckel = 0.15 * gewicht
+        bereinigt = sum(min(x, deckel) for x in je_land.values()) if je_land else gewicht
+        spitze = max(je_land.items(), key=lambda kv: kv[1]) if je_land else ('', 0)
+        w = {'konflikt': konflikt, 'gewicht': bereinigt, 'roh': gewicht,
+             'spitze': spitze[0], 'anteil': round(spitze[1] / gewicht, 2) if gewicht else 0,
+             'datei': kennung}
         c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
                   ('gdelt', time.time(), kennung))
         c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
@@ -615,7 +623,9 @@ def q_gdelt():
     gew = w['gewicht']
     verhaeltnis = (gew / med) if (med and med > 0) else None
     lv = faktor_zu_stufe(verhaeltnis, 1.5, 2.5, 4.0)
-    text = 'GDELT-Konfliktereignisse (Material Conflict, gewichtete Nennungen): %.0f' % gew
+    text = ('GDELT-Konfliktereignisse (Material Conflict), bereinigtes Gewicht: %.0f '
+            '(roh %.0f, groesstes Land %s mit %.0f %%, gedeckelt auf 15 %%)'
+            % (gew, w.get('roh', gew), w.get('spitze', '-'), w.get('anteil', 0) * 100))
     if verhaeltnis is not None:
         text += ', Faktor %.1f gegen Bezug %.0f (%s, %d Werte)' % (verhaeltnis, med, wie, anzahl)
     else:
@@ -838,7 +848,7 @@ QUELLEN = [
     ('bfs_odl', 'natur', 'BfS Ortsdosisleistung', q_bfs_odl, False, 30),
     ('wikimedia', 'natur', 'Wikipedia Krisenartikel', q_wikimedia, False, 10),
     ('gdelt', 'militaer', 'GDELT Konfliktereignisse', q_gdelt, False, 5),
-    ('opensky', 'militaer', 'OpenSky Luftraumdichte (Labor)', q_opensky, True, 2),
+    ('opensky', 'militaer', 'OpenSky Luftraumdichte (Labor)', q_opensky, True, 20),
     ('pizza', 'militaer', 'Pizza-Index (Labor)', q_pizza, True, 60),
     ('maerkte', 'militaer', 'Märkte Öl/Gold/VIX (Vorlauf)', q_maerkte, False, 5),
     ('polymarket', 'militaer', 'Polymarket Eskalation (Vorlauf)', q_polymarket, False, 10),

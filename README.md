@@ -129,7 +129,7 @@ statt an eingetippten Zahlen zu hängen.
 | 9 | USGS significant earthquakes | Natur | Tagesmaximum der Magnitude | Großbeben |
 | 10 | BfS Ortsdosisleistung (WFS) | Natur | Median/Maximum µg/h, 1.560 Messstellen | radiologische Lage — Vorlauf vor jeder Meldung |
 | 11 | Wikipedia-Aufrufe (de) | Natur | Aufrufe 8 Krisenartikel vs. Vorwoche | Bevölkerungsreaktion, 10–60 min vor Medien |
-| 12 | GDELT 15-Minuten-Export | Militär | Material-Conflict-Ereignisse, gewichtete Nennungen | Weltereignisse nahezu live |
+| 12 | GDELT 15-Minuten-Export | Militär | Material-Conflict-Ereignisse, Landesspitze auf 15 % gedeckelt | Weltereignisse nahezu live |
 | 13 | OpenSky (`LABOR`) | Militär | Flugzeuge über DE, Positionsprobe | Luftraumdichte, -sperrung fällt auf |
 | 14 | Pizza-Index (`LABOR`) | Militär | – (keine Quelle) | Platzhalter, ehrlich dokumentiert |
 | 15 | Märkte Öl/Gold/VIX (Yahoo) | Militär | Tagesveränderung | Risikoeinpreisung, Stunden bis Tage Vorlauf |
