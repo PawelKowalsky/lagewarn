@@ -7,6 +7,4 @@ Type=oneshot
 ExecStart=/usr/bin/python3 /opt/lagewarn/sammler.py
 WorkingDirectory=/opt/lagewarn
 Environment=LAGEWARN_MAIL=0
-# Eigene Zweitinstanz fuer die Gegenprobe (optional):
-#Environment=LAGEWARN_OTHER=http://127.0.0.1:8778/lagewarn
 TimeoutStartSec=300

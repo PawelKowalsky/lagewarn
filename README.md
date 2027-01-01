@@ -19,8 +19,9 @@ per Server-Sent-Events aufs Handy — inklusive Alarm, wenn die Verbindung selbs
 
 **Deutsch** · [English](README_EN.md)
 
-Version 1.1: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Gegenprobe zwischen
-zwei Instanzen, Rückblick, Offline-Bericht, lokales Protokoll in der App, Rate-Limits.
+Version 1.2: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Rückblick,
+Offline-Bericht, lokales Protokoll in der App, Rate-Limits, Flugdaten über adsb.lol,
+GDELT je URL entdoppelt.
 
 ---
 
@@ -58,7 +59,6 @@ Ehrlich benannte Grenzen:
 | **Baseline je Wochentag × Stunde** | Median derselben Stunde am selben Wochentag (21 Tage) — kein Fehlalarm, weil Sonntag ist |
 | **Cache je Quelle** | Schnelle Quellen alle 60 s, langsame stundenweise — der Dienst läuft im Minutentakt |
 | **SSE-Push** | `/api/stream`: jede Änderung in unter 2 s, Herzschlag alle 15 s |
-| **Zweitquelle** | Zweite Instanz (z. B. anderes Netz); die App wechselt bei Ausfall automatisch dorthin |
 | **Alarm-Mail** | Ab Stufe 2 an eine Adresse, plus Meldung, wenn eine Quelle über eine Stunde blind ist |
 | **Karte** | Erdbeben (USGS), GDELT-Konflikte, Flugzeuge (OpenSky) auf OpenStreetMap |
 | **Verlauf** | 90 Tage Historie, 30-Tage-Diagramm |
@@ -66,7 +66,6 @@ Ehrlich benannte Grenzen:
 | **Android-App** | Vordergrunddienst mit SSE, Wiederholton bis „Bestätigt", Nachtruhe 23–7, Widget, lokales Protokoll (langes Drücken) |
 | **Perzentil-Kalibrierung** | Ab 120 Messwerten zählt zusätzlich der Rang in der eigenen 30-Tage-Historie (≥90. Perzentil → 1, ≥97 → 2, ≥99,5 → 3) |
 | **Umkreis Hamburg** | NINA/DWD werden über die warneden Orte auf ca. 200 km um Hamburg gefiltert statt bundesweit |
-| **Gegenprobe** | Beide Instanzen prüfen einander per `/health`; Ausfall erscheint als „blind" und wird gemeldet |
 | **Rückblick** | Alle Alarme der letzten 30 Tage mit Begründung, Fehlalarmzahl |
 | **Offline-Bericht** | `/lagewarn/bericht`: eine einzige HTML-Datei mit Skala, Bereichen, Quellen — druckbar, ohne Netz |
 
@@ -138,7 +137,6 @@ statt an eingetippten Zahlen zu hängen.
 | 18 | Netzfrequenz (Energy-Charts v1) | Netz | Hz, Abruf im 30-min-Cache | Frühsignal für Netzstress/Blackout |
 | 19 | IODA (Georgia Tech) | Netz | Ausfallereignisse/Stunde | weltweite Störungen aus BGP/Ping |
 | 20 | Cloudflare Radar (Token) | Netz | bestätigte Verkehrsanomalien/24 h | weltweite Ausfallmuster |
-| 21 | Zweitinstanz (Gegenprobe) | Netz | `/health` der anderen Instanz | Gegenprobe, Ausfall wird „blind" |
 
 Alle Quellen werden **mit Begründungstext, Messwert, Stufe und Link** gespeichert und
 in der Webseite/App einzeln aufklappbar angezeigt.
@@ -147,9 +145,9 @@ in der Webseite/App einzeln aufklappbar angezeigt.
 
 ## App herunterladen
 
-- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.1.apk)
+- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.2.apk)
   (im Zweifel unter *Releases* → neueste Version → Assets)
-- Oder aus dem Repo: [`docs/lagewarn-1.1.apk`](docs/lagewarn-1.1.apk)
+- Oder aus dem Repo: [`docs/lagewarn-1.2.apk`](docs/lagewarn-1.2.apk)
 - Release-Seite: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
 - Installieren: Einstellungen → *Unbekannte Quellen zulassen* → APK öffnen.
 - Benötigt Android 8.0+ (API 26). Debug-Signatur, keine Play-Dienste, keine Google-Abhängigkeiten.
@@ -157,13 +155,12 @@ in der Webseite/App einzeln aufklappbar angezeigt.
 - Die App zeigt dieselbe Seite in einem WebView und hält parallel eine SSE-Verbindung:
   - Änderung der Stufe → sofortige Meldung (kein 60-Sekunden-Raster),
   - Stufe ≥ 2 → Alarmton und Vibration alle 15 s, bis du **Bestätigt** tippst,
-  - keine Antwort von Haupt- und Zweitserver → „Warnkette unterbrochen" ohne Vorwarnung,
+  - keine Antwort des Servers → „Warnkette unterbrochen" ohne Vorwarnung,
   - 23–7 Uhr bleibt Stufe 1 still, ab Stufe 2 klingelt es,
   - Homescreen-Widget mit Stufe und Farbe.
 
-Die App spricht standardmäßig mit `https://v53970.1blu.de/lagewarn` (Hauptinstanz des
-Autors) und weicht bei Ausfall auf eine private Zweitinstanz aus. Für einen eigenen
-Betrieb: Adresse in `AlarmService.java` (`HAUS`, `ZWEIT`) anpassen und neu bauen.
+Die App spricht mit `https://v53970.1blu.de/lagewarn` (Instanz des Autors).
+Für einen eigenen Betrieb: Adresse in `AlarmService.java` (`HAUS`) anpassen und neu bauen.
 
 ---
 
@@ -213,13 +210,6 @@ nicht als Ausfall gewertet.
 `eigene.txt` — eine URL pro Zeile. Dazu prüft Lagewarn immer google.com, cloudflare.com
 und heise.de als Fremdziele sowie die DNS-Auflösung von vier Hosts. Das trennt
 „mein Anschluss ist weg" von „das Netz ist weg".
-
-### Zweitinstanz (optional, empfohlen)
-
-Zweite Kopie auf einem anderen Host mit anderem Netzanschluss starten
-(`LAGEWARN_PORT=8778`, `LAGEWARN_MAIL=0`), in der App als `ZWEIT` eintragen.
-Fällt die Hauptinstanz aus, bleibt die Warnung durch die zweite erhalten — und die
-App erkennt den Ausfall selbst.
 
 ---
 

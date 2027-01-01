@@ -1029,10 +1029,11 @@ def main():
     schemaiere(c)
     jetzt = int(time.time())
 
+    aktiv = [q for q in QUELLEN if not (q[0] == 'gegenstelle' and not OTHER_HEALTH)]
     ergebnisse = []
     with ThreadPoolExecutor(max_workers=10) as ex:
         zukunft = [ex.submit(hole_quelle, qid, grp, lab, fn, lb, ttl)
-                   for qid, grp, lab, fn, lb, ttl in QUELLEN]
+                   for qid, grp, lab, fn, lb, ttl in aktiv]
         for z in zukunft:
             ergebnisse.append(z.result())
 

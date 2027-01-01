@@ -25,12 +25,11 @@ import java.util.Locale;
 
 /**
  * Hintergrunddienst mit Server-Sent-Events: der Server schickt jede Änderung
- * sofort. Bei Verbindungsabbruch Alarm "Warnkette unterbrochen", Wechsel auf
- * Zweitserver (miniHal), Stufe 2+ mit Wiederholungston bis Bestätigung.
+ * sofort. Bei Verbindungsabbruch Alarm "Warnkette unterbrochen",
+ * Stufe 2+ mit Wiederholungston bis Bestätigung.
  */
 public class AlarmService extends Service {
     static final String HAUS = "https://v53970.1blu.de/lagewarn";
-    static final String ZWEIT = "http://100.77.196.64:8778/lagewarn";
     static final String KANAL_ALARM = "lagewarn_alarm";
     static final String KANAL_STATUS = "lagewarn_status";
     static final String AKTION_BESTAETIGT = "de.kasowski.lagewarn.BESTAETIGT";
@@ -85,7 +84,7 @@ public class AlarmService extends Service {
     @Override
     public void onDestroy() { laeuft = false; super.onDestroy(); }
 
-    String basis() { return server == 0 ? HAUS : ZWEIT; }
+    String basis() { return HAUS; }
 
     void schleife() {
         while (laeuft) {
@@ -94,7 +93,6 @@ public class AlarmService extends Service {
                 fehlversuche = 0;
             } catch (Exception e) {
                 fehlversuche++;
-                server = 1 - server;
                 if (fehlversuche >= 2) {
                     stilleMelden();
                 }
@@ -135,7 +133,7 @@ public class AlarmService extends Service {
             String text = d.getString("stufe_text");
             String grund = grundText(d, stufe);
             NotificationManager nm = getSystemService(NotificationManager.class);
-            String wo = server == 1 ? " (Zweitquelle)" : "";
+            String wo = "";
             nm.notify(ID_STATUS, baueStatus("Stufe " + stufe + " · " + text + wo + grund, false));
             nm.cancel(ID_STILLE);
 
@@ -249,7 +247,7 @@ public class AlarmService extends Service {
 
     void stilleMelden() {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        String t = "Seit rund einer Minute kein Lebenszeichen von Haus- und Zweitserver. Mögliche Ursache: Netz-, Server- oder Anschlussausfall.";
+        String t = "Seit rund einer Minute kein Lebenszeichen des Warnservers. Mögliche Ursache: Netz-, Server- oder Anschlussausfall.";
         Notification.Builder b = new Notification.Builder(this, KANAL_ALARM)
                 .setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("Warnkette unterbrochen")
@@ -258,7 +256,7 @@ public class AlarmService extends Service {
                 .setDefaults(Notification.DEFAULT_ALL)
                 .setAutoCancel(true);
         nm.notify(ID_STILLE, b.build());
-        nm.notify(ID_STATUS, baueStatus("Kein Lebenszeichen (Haus und Zweit weg)", true));
+        nm.notify(ID_STATUS, baueStatus("Kein Lebenszeichen (Server nicht erreichbar)", true));
     }
 
     Notification baueStatus(String text, boolean wichtig) {

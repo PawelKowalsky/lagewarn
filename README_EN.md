@@ -36,7 +36,7 @@ Stated limits:
 | Feature | What it does |
 |---|---|
 | **Scale 0–4** | Calm · Watch · Elevated (alarm) · High · Critical — per domain and overall |
-| **21 sources** | Authorities, network, nature, military/world, own services, lab |
+| **20 sources** | Authorities, network, nature, military/world, own services, lab |
 | **Fusion** | Several weak signals together can raise a level (log-odds sum) |
 | **Tempo** | Change over recent runs is tracked; jumps weigh more than slow creep |
 | **Hysteresis** | Two matching readings to raise (level 2+ immediately), three to lower |
@@ -44,7 +44,6 @@ Stated limits:
 | **Percentile calibration** | From 120 stored values the rank in own 30-day history counts too (≥90th → 1, ≥97th → 2, ≥99.5th → 3) |
 | **Local radius** | NINA/DWD warnings filtered to the warned places within ~200 km of Hamburg |
 | **SSE push** | `/api/stream`: every change under 2 s, heartbeat every 15 s |
-| **Second instance** | App falls back automatically; instances cross-check each other (`/health`) |
 | **Alarm mail** | On level 2+, plus a notice when a source stays blind for an hour |
 | **Map** | Earthquakes (USGS), GDELT conflicts, aircraft (OpenSky) on OpenStreetMap |
 | **History** | 90 days stored, 30-day chart, retrospective of all alarms |
@@ -80,7 +79,7 @@ readings; lowering needs three.
 over up to 21 days is used (fallback: daily median). From 120 stored values the
 percentile rank in the last 30 days is added.
 
-## Sources (21)
+## Sources (20)
 
 | # | Source | Domain | Quantity | Meaning |
 |---|---|---|---|---|
@@ -104,13 +103,12 @@ percentile rank in the last 30 days is added.
 | 18 | Grid frequency (Energy-Charts v1) | Network | Hz, 30-min cache | grid stress early sign |
 | 19 | IODA | Network | outage events/hour | global disruptions |
 | 20 | Cloudflare Radar (token) | Network | verified traffic anomalies/24 h | worldwide outage patterns |
-| 21 | Second instance (cross-check) | Network | `/health` of the other instance | failure becomes “blind” |
 
 ## Download the app
 
-- **Direct:** [`lagewarn-1.1.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.1.apk)
+- **Direct:** [`lagewarn-1.2.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.2.apk)
 - Release page: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
-- Repo copy: [`docs/lagewarn-1.1.apk`](docs/lagewarn-1.1.apk)
+- Repo copy: [`docs/lagewarn-1.2.apk`](docs/lagewarn-1.2.apk)
 - Android 8.0+ (API 26), signed release build, no Google services.
 - Permissions: Internet, notifications, foreground service, boot-completed.
 - Long-press on the page shows the locally stored log — works without network.
@@ -136,7 +134,6 @@ sudo systemctl start lagewarn-sammler.service
 | `LAGEWARN_MAIL_AN` | recipient |
 | `LAGEWARN_MAILSENDEN` | mail script (`--betreff`, text on stdin) |
 | `LAGEWARN_PORT` | HTTP port (default 8777) |
-| `LAGEWARN_OTHER` | URL of the second instance for the cross-check |
 | `LAGEWARN_CF_TOKEN` | file with Cloudflare API token |
 | `LAGEWARN_GITHUB_CRED` | file with `https://user:token@github.com` |
 
