@@ -15,6 +15,11 @@ import org.json.JSONObject;
 /** Anzeige der Webseite; langes Drücken zeigt das lokal gespeicherte Protokoll (offline). */
 public class MainActivity extends Activity {
     static final String URL = "https://v53970.1blu.de/lagewarn/";
+
+    String url() {
+        String u = getSharedPreferences("lagewarn", MODE_PRIVATE).getString("server_url", "");
+        return (u != null && u.trim().length() > 8) ? u.trim() : URL;
+    }
     WebView web;
     boolean zeigeLog = false;
 
@@ -33,14 +38,23 @@ public class MainActivity extends Activity {
         } catch (Exception e) { }
         // Version aus dem Paket, nicht fest verdrahtet (Logs zeigen so die echte Version)
         s.setUserAgentString(s.getUserAgentString() + " Lagewarn/" + appVer);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest r) {
+                if (r.getUrl() != null && "lagewarn".equals(r.getUrl().getScheme())) {
+                    zeigeServerDialog();
+                    return true;
+                }
+                return false;
+            }
+        });
         web.setOnLongClickListener(v -> {
             zeigeLog = true;
             web.loadDataWithBaseURL("https://lagewarn.local/", protokollHtml(), "text/html", "utf-8", null);
             return true;
         });
         setContentView(web);
-        web.loadUrl(URL);
+        web.loadUrl(url());
 
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
@@ -53,10 +67,34 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (zeigeLog) {
             zeigeLog = false;
-            web.loadUrl(URL);
+            web.loadUrl(url());
             return;
         }
         super.onBackPressed();
+    }
+
+    /** Server-Adresse aendern (fuer eine eigene Instanz oder ein zweites Geraet). */
+    void zeigeServerDialog() {
+        final android.widget.EditText feld = new android.widget.EditText(this);
+        feld.setText(url());
+        feld.setHint("https://meinserver/lagewarn/");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Server-Adresse")
+                .setMessage("Adresse der Lagewarn-Instanz (mit https:// und /lagewarn/ am Ende). Leer = Standard.")
+                .setView(feld)
+                .setPositiveButton("Speichern", (d, w) -> {
+                    String neu = feld.getText().toString().trim();
+                    getSharedPreferences("lagewarn", MODE_PRIVATE).edit().putString("server_url", neu).apply();
+                    zeigeLog = false;
+                    web.loadUrl(url());
+                })
+                .setNegativeButton("Abbrechen", null)
+                .setNeutralButton("Standard", (d, w) -> {
+                    getSharedPreferences("lagewarn", MODE_PRIVATE).edit().remove("server_url").apply();
+                    zeigeLog = false;
+                    web.loadUrl(url());
+                })
+                .show();
     }
 
     /** Lokales Protokoll der letzten Warnstufen — funktioniert auch ohne Netz. */
@@ -82,6 +120,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             sb.append("<p>Kein Protokoll</p>");
         }
+        sb.append("<p style='margin-top:18px'><a style='color:#58a6ff' href='lagewarn://settings'>Server-Adresse ändern</a></p>");
         sb.append("</body></html>");
         return sb.toString();
     }

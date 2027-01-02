@@ -15,6 +15,8 @@ https://v53970.1blu.de/lagewarn/.
 """
 import html
 import json
+import urllib.request
+import xml.etree.ElementTree as ET
 import os
 import sqlite3
 import time
@@ -137,6 +139,112 @@ def lade_verlauf(tage):
         eimer[schluessel] = [ts, s, cy, ne, na, mi]
     c.close()
     return [[e[0], e[1], e[2], e[3], e[4], e[5]] for e in eimer.values()]
+
+
+def lade_scorecard(tage=30):
+    """Rueckblick-Heuristik je Quelle: Wie oft loeste sie aus, was folgte in 12 h?"""
+    c = sqlite3.connect(DB, timeout=20)
+    grenze = time.time() - tage * 86400
+    verlauf = list(c.execute('SELECT ts, gesamt FROM verlauf WHERE ts>=? ORDER BY ts', (grenze,)))
+    alarme = list(c.execute('SELECT ts, stufe, text FROM alarme WHERE ts>=? ORDER BY ts', (grenze,)))
+    c.close()
+    import bisect
+    zt = [v[0] for v in verlauf]
+    erg = {}
+    for ts, st, txt in alarme:
+        if txt.startswith('[Kalibrierfehler'):
+            continue
+        roh = txt.split(' (Stufe')[0].split(':')[0].strip()
+        if len(roh) > 60 or not roh:
+            roh = 'Stufe %d (o. Quelle)' % st
+        i = bisect.bisect_right(zt, ts)
+        folge = [v[1] for v in verlauf[i:i + 12 * 60]] if i < len(verlauf) else []
+        peak = max(folge) if folge else None
+        e = erg.setdefault(roh, {'quelle': roh, 'ausloesungen': 0, 'bis_stufe2': 0, 'median_folgestufe': [], 'max_folgestufe': 0})
+        e['ausloesungen'] += 1
+        if peak is not None:
+            e['median_folgestufe'].append(peak)
+            e['max_folgestufe'] = max(e['max_folgestufe'], peak)
+            if peak >= 2:
+                e['bis_stufe2'] += 1
+    aus = []
+    for e in erg.values():
+        m = sorted(e['median_folgestufe'])
+        aus.append({'quelle': e['quelle'], 'ausloesungen': e['ausloesungen'],
+                    'bis_stufe2': e['bis_stufe2'],
+                    'median_folgestufe': (m[len(m) // 2] if m else None),
+                    'max_folgestufe': e['max_folgestufe']})
+    aus.sort(key=lambda x: (-x['ausloesungen'], x['quelle']))
+    return {'tage': tage, 'regel': 'max. Stufe in 12 h nach der Ausloesung; Kalibrierfehler zaehlen nicht', 'quellen': aus}
+
+
+def lade_woche():
+    """Wochenrueckblick: Minuten je Stufe, Alarme, Fehlalarme pro Tag + Top-Quellen."""
+    c = sqlite3.connect(DB, timeout=20)
+    grenze = time.time() - 7 * 86400
+    verlauf = list(c.execute('SELECT ts, gesamt FROM verlauf WHERE ts>=? ORDER BY ts', (grenze,)))
+    alarme = list(c.execute('SELECT ts, stufe, text FROM alarme WHERE ts>=? ORDER BY ts', (grenze,)))
+    fehl = list(c.execute('SELECT ts, text FROM feedback WHERE ts>=? ORDER BY ts', (grenze,)))
+    c.close()
+    tage = {}
+    for ts, g in verlauf:
+        k = time.strftime('%Y-%m-%d', time.localtime(ts))
+        t = tage.setdefault(k, {'tag': k, 'min_0': 0, 'min_1': 0, 'min_2plus': 0, 'alarme': 0, 'fehlalarme': 0})
+        if g >= 2:
+            t['min_2plus'] += 1
+        elif g == 1:
+            t['min_1'] += 1
+        else:
+            t['min_0'] += 1
+    for ts, st, txt in alarme:
+        if txt.startswith('[Kalibrierfehler'):
+            continue
+        tage.setdefault(time.strftime('%Y-%m-%d', time.localtime(ts)),
+                        {'tag': '', 'min_0': 0, 'min_1': 0, 'min_2plus': 0, 'alarme': 0, 'fehlalarme': 0})
+        tage[time.strftime('%Y-%m-%d', time.localtime(ts))]['alarme'] += 1
+    for ts, txt in fehl:
+        k = time.strftime('%Y-%m-%d', time.localtime(ts))
+        if k in tage:
+            tage[k]['fehlalarme'] += 1
+    return {'tage': [tage[k] for k in sorted(tage)],
+            'scorecard': lade_scorecard(7)['quellen']}
+
+
+def baue_dossier(ts):
+    """Alarm-Dossier: Meldung, Quellen, aktuelle Schlagzeilen, Zeitachse."""
+    c = sqlite3.connect(DB, timeout=20)
+    row = c.execute('SELECT ts, stufe, text FROM alarme WHERE ts=?', (int(ts),)).fetchone()
+    if not row:
+        row = c.execute('SELECT ts, stufe, text FROM alarme ORDER BY ts DESC LIMIT 1').fetchone()
+    c.close()
+    if not row:
+        return '<html><body><p>Kein Alarm vorhanden.</p></body></html>'
+    ats, st, txt = row
+    titel = []
+    for name, u in (('Tagesschau', 'https://www.tagesschau.de/xml/rss2/'),
+                    ('BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml'),
+                    ('Bild', 'https://www.bild.de/rss-feeds/rss-16725492,feed=news.bild.html')):
+        try:
+            r = urllib.request.Request(u, headers={'User-Agent': 'lagewarn/1.4'})
+            root = ET.fromstring(urllib.request.urlopen(r, timeout=10).read())
+            for it in list(root.iter('item'))[:6]:
+                titel.append((name, (it.findtext('title') or '').strip()))
+        except Exception:
+            continue
+    teile = ['<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Alarm-Dossier</title>',
+             '<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#111}',
+             'h2{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:#666;margin-top:22px}',
+             '.kasten{border:1px solid #bbb;border-left:5px solid #d29922;padding:10px 14px;border-radius:4px;white-space:pre-line;font-size:.9rem}',
+             'li{margin:4px 0;font-size:.88rem}small{color:#666}</style></head><body>',
+             '<h1>Alarm-Dossier</h1>',
+             '<p><small>%s · Stufe %d</small></p>' % (time.strftime('%d.%m.%Y %H:%M', time.localtime(ats)), st),
+             '<div class="kasten">%s</div>' % html.escape(txt),
+             '<h2>Aktuelle Schlagzeilen (Stand %s)</h2><ul>' % time.strftime('%H:%M'),
+             ''.join('<li><b>%s</b> — %s</li>' % (html.escape(n), html.escape(t)) for n, t in titel[:12]),
+             '</ul><p><small>Lagewarn · Erzeugt %s · https://v53970.1blu.de/lagewarn/ · '
+             'Dossier zeigt die Meldung plus den aktuellen Nachrichtenstand.</small></p></body></html>'
+             % time.strftime('%d.%m.%Y %H:%M')]
+    return ''.join(teile)
 
 
 def baue_bericht():
@@ -278,6 +386,30 @@ class Handler(BaseHTTPRequestHandler):
                             'application/json; charset=utf-8')
             except Exception as e:
                 self._sende(500, json.dumps({'fehler': str(e)}).encode(), 'application/json')
+            return
+        if pfad.startswith('/api/scorecard'):
+            try:
+                q = parse_qs(ab or '')
+                tage = float((q.get('tage') or ['30'])[0])
+                self._sende(200, json.dumps(lade_scorecard(tage), ensure_ascii=False).encode(),
+                            'application/json; charset=utf-8')
+            except Exception as e:
+                self._sende(500, json.dumps({'fehler': str(e)}).encode(), 'application/json')
+            return
+        if pfad == '/api/woche':
+            try:
+                self._sende(200, json.dumps(lade_woche(), ensure_ascii=False).encode(),
+                            'application/json; charset=utf-8')
+            except Exception as e:
+                self._sende(500, json.dumps({'fehler': str(e)}).encode(), 'application/json')
+            return
+        if pfad == '/dossier':
+            try:
+                q = parse_qs(ab or '')
+                ts = int((q.get('ts') or ['0'])[0])
+                self._sende(200, baue_dossier(ts).encode('utf-8'), 'text/html; charset=utf-8')
+            except Exception as e:
+                self._sende(500, ('Fehler: ' + str(e)).encode(), 'text/plain')
             return
         if pfad == '/bericht':
             try:

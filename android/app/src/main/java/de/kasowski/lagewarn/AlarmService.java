@@ -84,7 +84,10 @@ public class AlarmService extends Service {
     @Override
     public void onDestroy() { laeuft = false; super.onDestroy(); }
 
-    String basis() { return HAUS; }
+    String basis() {
+        String u = getSharedPreferences("lagewarn", MODE_PRIVATE).getString("server_url", "");
+        return (u != null && u.trim().length() > 8) ? u.trim() : HAUS;
+    }
 
     void schleife() {
         while (laeuft) {
@@ -245,9 +248,27 @@ public class AlarmService extends Service {
         return nb.build();
     }
 
+    /** Prueft, ob ueberhaupt Internet da ist (dann liegt es am Server) oder der Anschluss stoert. */
+    boolean internetDa() {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                    new java.net.URL("https://www.google.com/generate_204").openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(6000);
+            int code = c.getResponseCode();
+            c.disconnect();
+            return code == 204 || code == 200;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     void stilleMelden() {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        String t = "Seit rund einer Minute kein Lebenszeichen des Warnservers. Mögliche Ursache: Netz-, Server- oder Anschlussausfall.";
+        boolean netz = internetDa();
+        String t = netz
+                ? "Seit rund einer Minute kein Lebenszeichen des Warnservers. Der Anschluss selbst geht (Internet erreichbar) – also liegt es am Server."
+                : "Kein Internet erreichbar und kein Lebenszeichen des Warnservers. Ursache ist wohl der eigene Anschluss (WLAN/Mobilfunk) oder ein groesseres Netzproblem.";
         Notification.Builder b = new Notification.Builder(this, KANAL_ALARM)
                 .setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("Warnkette unterbrochen")
@@ -256,7 +277,7 @@ public class AlarmService extends Service {
                 .setDefaults(Notification.DEFAULT_ALL)
                 .setAutoCancel(true);
         nm.notify(ID_STILLE, b.build());
-        nm.notify(ID_STATUS, baueStatus("Kein Lebenszeichen (Server nicht erreichbar)", true));
+        nm.notify(ID_STATUS, baueStatus(netz ? "Kein Lebenszeichen (Server oder Netz)" : "Kein Lebenszeichen (Anschluss stoert)", true));
     }
 
     Notification baueStatus(String text, boolean wichtig) {

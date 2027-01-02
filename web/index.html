@@ -123,6 +123,12 @@
     <div id="alarminfo"></div>
     <div id="ruecklist" style="padding-bottom:12px"></div>
   </details>
+  <details class="blatt"><summary>Quellen-Scorecard (wer hat ausgelöst, was folgte?)</summary>
+    <div id="scorecard" style="font-size:.8rem;color:#c9d1d9;padding-bottom:12px;line-height:1.45"></div>
+  </details>
+  <details class="blatt"><summary>Wochenrückschau</summary>
+    <div id="woche" style="font-size:.8rem;color:#c9d1d9;padding-bottom:12px;line-height:1.45"></div>
+  </details>
   <details class="blatt"><summary>Lagebericht als eine Datei (offline, druckbar)</summary>
     <div style="font-size:.82rem;color:#c9d1d9;padding-bottom:12px;line-height:1.5">
       <a style="color:#58a6ff" href="bericht">bericht</a> — eine einzige HTML-Seite mit Skala,
@@ -131,7 +137,7 @@
   </details>
   <details class="blatt"><summary>App installieren</summary>
     <div id="alarminfo2" style="font-size:.82rem;color:#c9d1d9;line-height:1.5;padding-bottom:12px">
-      <a href="app.apk" style="color:#58a6ff">lagewarn-1.3.apk</a> — Dienst läuft dauerhaft im Hintergrund, meldet jede Änderung sofort über SSE, meldet Verbindungsabriss und klingelt bei Stufe 2 oder höher bis zur Bestätigung.
+      <a href="app.apk" style="color:#58a6ff">lagewarn-1.4.apk</a> — Dienst läuft dauerhaft im Hintergrund, meldet jede Änderung sofort über SSE, meldet Verbindungsabriss und klingelt bei Stufe 2 oder höher bis zur Bestätigung.
     </div>
   </details>
 
@@ -210,8 +216,10 @@ function zeichne() {
     });
   });
 
-  document.getElementById('alarminfo').textContent = 'Alarme (30 Tage): ' + daten.alarme_30d + ' · gemeldete Fehlalarme: ' + daten.fehlalarme +
+  const ai = document.getElementById('alarminfo');
+  ai.textContent = 'Alarme (30 Tage): ' + daten.alarme_30d + ' · gemeldete Fehlalarme: ' + daten.fehlalarme +
     (daten.letzter_alarm ? '\n\nLetzter Alarm: ' + new Date(daten.letzter_alarm.ts * 1000).toLocaleString('de-DE') + ' (Stufe ' + daten.letzter_alarm.stufe + ')\n' + daten.letzter_alarm.text : '');
+  if (daten.letzter_alarm) { const a = el('a', '', 'Alarm-Dossier öffnen'); a.href = 'dossier?ts=' + daten.letzter_alarm.ts; a.target = '_blank'; a.style.cssText = 'color:#58a6ff;font-size:.8rem'; ai.appendChild(el('div', '')).appendChild(a); }
 
   zeichneVerlauf(); zeichneKarte();
 }
@@ -316,11 +324,41 @@ async function ladeRueckblick() {
   } catch (e) { }
 }
 
+async function ladeScorecard() {
+  try {
+    const d = await (await fetch('./api/scorecard?tage=30', { cache: 'no-store' })).json();
+    const b = document.getElementById('scorecard');
+    b.innerHTML = '';
+    b.appendChild(el('div', '', 'Regel: ' + d.regel));
+    const t = document.createElement('table');
+    t.style.cssText = 'width:100%;border-collapse:collapse;margin-top:8px;font-size:.78rem';
+    t.innerHTML = '<tr><th style="text-align:left;color:#8b949e;font-weight:600">Quelle</th><th style="text-align:right;color:#8b949e;font-weight:600">Auslösungen</th><th style="text-align:right;color:#8b949e;font-weight:600">bis Stufe ≥ 2</th><th style="text-align:right;color:#8b949e;font-weight:600">Median Folge</th></tr>' +
+      d.quellen.map(q => '<tr><td style="border-top:1px solid #21262d;padding:4px 0">' + q.quelle + '</td><td style="text-align:right;border-top:1px solid #21262d">' + q.ausloesungen + '</td><td style="text-align:right;border-top:1px solid #21262d">' + q.bis_stufe2 + '</td><td style="text-align:right;border-top:1px solid #21262d">' + (q.median_folgestufe == null ? '–' : q.median_folgestufe) + '</td></tr>').join('');
+    b.appendChild(t);
+    b.appendChild(el('div', '', '„Bis Stufe ≥ 2“ heißt: innerhalb von 12 Stunden nach der Auslösung stieg die Gesamtstufe auf 2 oder höher.'));
+  } catch (e) { document.getElementById('scorecard').textContent = 'Scorecard nicht abrufbar'; }
+}
+
+async function ladeWoche() {
+  try {
+    const d = await (await fetch('./api/woche', { cache: 'no-store' })).json();
+    const b = document.getElementById('woche');
+    b.innerHTML = '';
+    const t = document.createElement('table');
+    t.style.cssText = 'width:100%;border-collapse:collapse;margin-bottom:8px;font-size:.78rem';
+    t.innerHTML = '<tr><th style="text-align:left;color:#8b949e">Tag</th><th style="text-align:right;color:#8b949e">Min 0</th><th style="text-align:right;color:#8b949e">Min 1</th><th style="text-align:right;color:#8b949e">Min ≥2</th><th style="text-align:right;color:#8b949e">Alarme</th><th style="text-align:right;color:#8b949e">Fehlalarme</th></tr>' +
+      d.tage.map(x => '<tr style="border-top:1px solid #21262d"><td>' + x.tag.slice(5) + '</td><td style="text-align:right">' + x.min_0 + '</td><td style="text-align:right">' + x.min_1 + '</td><td style="text-align:right">' + x.min_2plus + '</td><td style="text-align:right">' + x.alarme + '</td><td style="text-align:right">' + x.fehlalarme + '</td></tr>').join('');
+    b.appendChild(t);
+  } catch (e) { document.getElementById('woche').textContent = 'Woche nicht abrufbar'; }
+}
+
 lade(); strom();
 setInterval(lade, 60000);
 window.addEventListener('resize', () => { if (daten) { zeichneVerlauf(); if (karte) karte.invalidateSize(); } });
 document.querySelectorAll('details.blatt').forEach(d => d.addEventListener('toggle', () => {
   if (d.open && d.querySelector('#ruecklist')) ladeRueckblick();
+  if (d.open && d.querySelector('#scorecard')) ladeScorecard();
+  if (d.open && d.querySelector('#woche')) ladeWoche();
   if (d.open && d.querySelector('#verlauf30')) ladeVerlauf30();
   if (d.open && karte) setTimeout(() => karte.invalidateSize(), 100);
 }));

@@ -3,7 +3,7 @@
 **Combine open sources, condense them into one scale, push it to your phone before it is too late.**
 
 Lagewarn is a small self-hosted crisis monitor: a Python service with **no dependencies
-beyond the standard library**, a web page, and a tiny Android app. It polls **22 open
+beyond the standard library**, a web page, and a tiny Android app. It polls **23 open
 sources** (authorities, network, nature, military and market signals), reduces them to
 **four domains** and one **overall alert level from 0 (calm) to 4 (critical)**, explains
 every assessment with a reason and a source link, and delivers changes **within seconds**
@@ -36,11 +36,15 @@ Stated limits:
 | Feature | What it does |
 |---|---|
 | **Scale 0–4** | Calm · Watch · Elevated (alarm) · High · Critical — per domain and overall |
-| **22 sources** | Authorities, network, nature, military/world, own services, lab |
+| **23 sources** | Authorities, network, nature, military/world, own services, lab |
 | **Fusion** | Several weak signals together can raise a level (log-odds sum) |
 | **Tempo** | Change over recent runs is tracked; jumps weigh more than slow creep |
 | **Hysteresis** | Two matching readings to raise (level 2+ immediately), three to lower |
 | **Run-down** | Once the overall level reached ≥ 2 it stays at least 1 for 12 hours |
+| **Stale instead of blind** | A short outage keeps the last good value with an age note (level off); blind only after 3 hours |
+| **Source scorecard** | Retrospective: for each trigger the peak level in the next 12 h |
+| **Weekly review** | Minutes per level, alarms and false alarms per day |
+| **Alarm dossier** | `/dossier?ts=…`: standalone page with the alert and current headlines |
 | **Per weekday × hour baseline** | Median of the same hour on the same weekday (21 days) |
 | **Percentile calibration** | From 120 stored values the rank in own 30-day history counts too (≥90th → 1, ≥97th → 2, ≥99.5th → 3) |
 | **Local radius** | NINA/DWD warnings filtered to the warned places within ~200 km of Hamburg |
@@ -80,7 +84,7 @@ readings; lowering needs three.
 over up to 21 days is used (fallback: daily median). From 120 stored values the
 percentile rank in the last 30 days is added.
 
-## Sources (22)
+## Sources (23)
 
 | # | Source | Domain | Quantity | Meaning |
 |---|---|---|---|---|
@@ -106,12 +110,13 @@ percentile rank in the last 30 days is added.
 | 20 | Cloudflare Radar (token) | Network | verified traffic anomalies/24 h | worldwide outage patterns |
 | 21 | News headlines (RSS) | Military | crisis-keyword headlines in 6 h (Tagesschau, BBC, Sky, Bild) | editorial, slower than Telegram |
 | 22 | Truth Social (archive trumpstruth.org, `LABOR`) | Military | Trump posts/6 h, with crisis keyword | direct statements, noisy |
+| 23 | Elbe water levels (`LABOR`) | Nature | Hamburg gauges, 7-day rank | local flood view |
 
 ## Download the app
 
-- **Direct:** [`lagewarn-1.3.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.3.apk)
+- **Direct:** [`lagewarn-1.4.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.4.apk)
 - Release page: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
-- Repo copy: [`docs/lagewarn-1.3.apk`](docs/lagewarn-1.3.apk)
+- Repo copy: [`docs/lagewarn-1.4.apk`](docs/lagewarn-1.4.apk)
 - Android 8.0+ (API 26), signed release build, no Google services.
 - Permissions: Internet, notifications, foreground service, boot-completed.
 - Long-press on the page shows the locally stored log — works without network.

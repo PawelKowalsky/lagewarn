@@ -19,7 +19,7 @@ per Server-Sent-Events aufs Handy — inklusive Alarm, wenn die Verbindung selbs
 
 **Deutsch** · [English](README_EN.md)
 
-Version 1.3: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Rückblick,
+Version 1.4: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Rückblick,
 Offline-Bericht, lokales Protokoll in der App, Rate-Limits, Flugdaten über adsb.lol,
 GDELT je URL entdoppelt.
 
@@ -52,11 +52,17 @@ Ehrlich benannte Grenzen:
 | Bereich | Was Lagewarn macht |
 |---|---|
 | **Warnskala 0–4** | Ruhig · Beobachten · Erhöht (Alarm) · Hoch · Kritisch, für vier Bereiche und gesamt |
-| **22 Quellen** | Amtliches, Netzlage, Natur, Militär/Weltlage, eigene Dienste, Laborquellen |
+| **23 Quellen** | Amtliches, Netzlage, Natur, Militär/Weltlage, eigene Dienste, Laborquellen |
 | **Fusion** | Mehrere schwache Signale zusammen können eine Stufe ergeben (Log-Odds-Summe) |
 | **Tempo** | Anstieg der letzten Läufe wird mitgeführt — schnelle Sprünge zählen mehr als langsames Klettern |
 | **Hysterese** | Anhebung nach 2 gleichen Messungen, ab Stufe 2 sofort; Senkung nach 3 |
 | **Nachlauf** | War die Gesamtstufe ≥ 2, bleibt sie 12 Stunden mindestens bei 1 — der Zustand überdauert die erste Nachrichtenwelle |
+| **Veraltet statt blind** | Fällt eine Quelle kurz aus, zeigt die Seite den letzten guten Wert mit Altersangabe (Stufe aus); blind erst nach 3 Stunden |
+| **Quellen-Scorecard** | Rückblick: je Quellen-Auslösung die höchste Stufe der nächsten 12 h |
+| **Wochenrückschau** | Minuten je Stufe, Alarme und Fehlalarme pro Tag, Top-Quellen |
+| **Alarm-Dossier** | `/dossier?ts=…`: Meldung, Begründung und aktuelle Schlagzeilen als eigene Seite |
+| **Netz-Wächter (App)** | Prüft bei Serverstille, ob das Internet erreichbar ist — Anschluss oder Server |
+| **Server-Adresse im App-Menü** | Langes Drücken → Einstellungen → eigene Instanz oder zweites Gerät |
 | **Baseline je Wochentag × Stunde** | Median derselben Stunde am selben Wochentag (21 Tage) — kein Fehlalarm, weil Sonntag ist |
 | **Cache je Quelle** | Schnelle Quellen alle 60 s, langsame stundenweise — der Dienst läuft im Minutentakt |
 | **SSE-Push** | `/api/stream`: jede Änderung in unter 2 s, Herzschlag alle 15 s |
@@ -111,7 +117,7 @@ statt an eingetippten Zahlen zu hängen.
 
 ---
 
-## Die Quellen (22)
+## Die Quellen (23)
 
 | # | Quelle | Bereich | Größe | Was sie sagt |
 |---|---|---|---|---|
@@ -132,9 +138,10 @@ statt an eingetippten Zahlen zu hängen.
 | 15 | Märkte Öl/Gold/VIX (Yahoo) | Militär | Tagesveränderung | Risikoeinpreisung, Stunden bis Tage Vorlauf |
 | 16 | Polymarket (Gamma-API) | Militär | Summe Ja-Wahrscheinlichkeiten Eskalationsmärkte | aggregierte Prognose |
 | 17 | Eigene Dienste + Fremdziele + DNS | Netz | Erreichbarkeit, DNS | „nur mein Anschluss" vs. „Netz weg" |
-| 18 | Telegram-Krisenkanäle (`LABOR`) | Militär | Beiträge/60 min, Beiträge mit Krisenstichwort | soziales Frühwarnsignal (Vorlauf) |
+| 18 | Telegram-Krisenkanäle (`LABOR`) | Militär | Beiträge/60 min, Krisenstichwort (Ukraine- und Nahost-Kanäle) | soziales Frühwarnsignal (Vorlauf) |
 | 21 | Nachrichten-Schlagzeilen (RSS) | Militär | Schlagzeilen mit Krisenstichwort in 6 h (Tagesschau, BBC, Sky, Bild) | redaktionell geprüft, langsamer als Telegram |
 | 22 | Truth Social (Archiv trumpstruth.org, `LABOR`) | Militär | Trumps Beiträge/6 h, mit Krisenstichwort | Direktaussagen des US-Präsidenten, hoher Rauschanteil |
+| 23 | Pegel Elbe (`LABOR`) | Natur | Elbe-Pegel Hamburg (St. Pauli, Harburg), 7-Tage-Rang | lokaler Hochwasser-Blick |
 | 19 | IODA (Georgia Tech) | Netz | Ausfallereignisse/Stunde | weltweite Störungen aus BGP/Ping |
 | 20 | Cloudflare Radar (Token) | Netz | bestätigte Verkehrsanomalien/24 h | weltweite Ausfallmuster |
 
@@ -145,9 +152,9 @@ in der Webseite/App einzeln aufklappbar angezeigt.
 
 ## App herunterladen
 
-- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.3.apk)
+- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.4.apk)
   (im Zweifel unter *Releases* → neueste Version → Assets)
-- Oder aus dem Repo: [`docs/lagewarn-1.3.apk`](docs/lagewarn-1.3.apk)
+- Oder aus dem Repo: [`docs/lagewarn-1.4.apk`](docs/lagewarn-1.4.apk)
 - Release-Seite: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
 - Installieren: Einstellungen → *Unbekannte Quellen zulassen* → APK öffnen.
 - Benötigt Android 8.0+ (API 26). Debug-Signatur, keine Play-Dienste, keine Google-Abhängigkeiten.

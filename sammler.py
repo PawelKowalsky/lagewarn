@@ -148,11 +148,15 @@ def bezug(name, tage=21, min_n=6):
     # nicht, sonst fehlt eine Woche lang jeder Bezug). Mindestens ein Wert muss
     # von einem frueheren Tag stammen — sonst waere die Basis die aktuelle Minute.
     gleich = [(ts, w) for ts, w in zeilen if time.localtime(ts).tm_hour == lt.tm_hour]
-    frueher = [w for ts, w in gleich if time.strftime('%Y%m%d', time.localtime(ts)) != heute]
-    tage_gleich = len({time.strftime('%Y%m%d', time.localtime(ts)) for ts, _ in gleich})
-    if len(gleich) >= min_n and frueher:
-        return (statistics.median(w for _, w in gleich), len(gleich),
-                'gleiche Tagesstunde, %d Tage' % tage_gleich)
+    wochenende = lt.tm_wday >= 5
+    gleich_typ = [(ts, w) for ts, w in gleich
+                  if (time.localtime(ts).tm_wday >= 5) == wochenende]
+    for menge, art in ((gleich_typ, 'Wochenende' if wochenende else 'Werktag'), (gleich, '')):
+        frueher = [w for ts, w in menge if time.strftime('%Y%m%d', time.localtime(ts)) != heute]
+        tage = len({time.strftime('%Y%m%d', time.localtime(ts)) for ts, _ in menge})
+        if len(menge) >= min_n and frueher:
+            return (statistics.median(w for _, w in menge), len(menge),
+                    'gleiche Tagesstunde%s, %d Tage' % (', ' + art if art else '', tage))
     return None, len(gleich), 'lernt noch (gleiche Tagesstunde: %d Werte)' % len(gleich)
 
 
@@ -804,7 +808,8 @@ def q_cf_radar():
                 basis='cf_verified', basis_wert=n)
 
 
-TG_KANAELE = ('ukrpravda_news', 'uniannet', 'war_monitor')
+TG_KANAELE = ('ukrpravda_news', 'uniannet', 'war_monitor',
+              'Osint613', 'PressTV', 'IsraelWarRoom')
 
 
 def q_telegram():
@@ -877,16 +882,14 @@ KRIEGSWORTE = re.compile(r'(?i)(krieg|angriff|angriffe|rakete|raketen|explosion|
 
 
 def q_nachrichten():
-    """Schlagzeilen aus Tagesschau, BBC World und Sky News (RSS, ohne Schluessel).
+    """Schlagzeilen aus Tagesschau, BBC World, Sky News und Bild (RSS, ohne Schluessel).
 
-    Gezaehlt werden Schlagzeilen der letzten 3 Stunden mit Krisenstichwort.
-    Absolute Schwellen fuer den Anfang, spaeter zusaetzlich gegen die
-    gleiche Tagesstunde. Redaktionelle Quelle: langsamer als Telegram, dafuer geprueft.
+    Ein Durchgang: alle Titel der letzten 6 Stunden sammeln; zaehlen, welche ein
+    Krisenstichwort tragen und welche Konflikt-Entitaet (Iran, Israel, ...) am
+    haeufigsten vorkommt. Redaktionelle Quelle, langsamer als Telegram.
     """
     jetzt = time.time()
-    hits = 0
-    alle = 0
-    beispiel = ''
+    titel = []
     erreichbar = 0
     for name, u in NACHRICHTEN_FEEDS:
         try:
@@ -895,21 +898,34 @@ def q_nachrichten():
         except Exception:
             continue
         for it in root.iter('item'):
-            titel = it.findtext('title') or ''
+            t = (it.findtext('title') or '').strip()
             d = it.findtext('pubDate') or ''
             try:
                 ts = email.utils.parsedate_to_datetime(d).timestamp()
             except Exception:
                 continue
-            if jetzt - ts > 6 * 3600:
-                continue
-            alle += 1
-            if KRIEGSWORTE.search(titel):
-                hits += 1
-                if not beispiel:
-                    beispiel = titel.strip()[:110]
+            if jetzt - ts <= 6 * 3600:
+                titel.append(t)
     if erreichbar == 0:
         raise RuntimeError('kein Feed erreichbar')
+    alle = len(titel)
+    hits = 0
+    beispiel = ''
+    for t in titel:
+        if KRIEGSWORTE.search(t):
+            hits += 1
+            if not beispiel:
+                beispiel = t[:110]
+    entitaeten = ('Iran', 'Israel', 'USA', 'Trump', 'Ukraine', 'Russland', 'China', 'Taiwan',
+                  'NATO', 'Hamas', 'Hisbollah', 'Libanon', 'Gaza', 'Syrien', 'Nordkorea',
+                  'Venezuela', 'Saudi', 'Deutschland')
+    zaehler = {}
+    for en in entitaeten:
+        zaehler[en] = sum(1 for t in titel if en.lower() in t.lower())
+    thema, thema_n = max(zaehler.items(), key=lambda kv: kv[1])
+    if thema_n == 0:
+        thema = ''
+
     med, anzahl, wie = bezug('rss_treffer')
     faktor = (hits / med) if (med and med > 0) else None
     lv = faktor_zu_stufe(faktor, 2.0, 3.0, 5.0)
@@ -919,8 +935,10 @@ def q_nachrichten():
         lv = max(lv, 2)
     if hits >= 20:
         lv = max(lv, 3)
-    text = ('Nachrichten (Tagesschau, BBC World, Sky News, Bild; letzte 6 h): %d von %d Schlagzeilen '
+    text = ('Nachrichten (Tagesschau, BBC, Sky, Bild; letzte 6 h): %d von %d Schlagzeilen '
             'mit Krisenstichwort' % (hits, alle))
+    if thema:
+        text += '; Thema: %s (%d Titel)' % (thema, thema_n)
     if beispiel:
         text += ', z. B. „%s“' % beispiel
     if faktor is not None:
@@ -928,7 +946,10 @@ def q_nachrichten():
     else:
         text += '; Bezug lernt noch (%d Werte)' % anzahl
     text += '.'
-    return dict(level=lv, wert='%d Treffer' % hits, text=text,
+    wert = '%d Treffer' % hits
+    if thema:
+        wert += ' · %s' % thema
+    return dict(level=lv, wert=wert, text=text,
                 url='https://www.tagesschau.de/', basis='rss_treffer', basis_wert=hits)
 
 
@@ -979,6 +1000,38 @@ def q_truth():
     text += ' (Labor: Direktaussagen, hoher Rauschanteil).'
     return dict(level=lv, wert='%d Beitr.' % posts, text=text,
                 url='https://trumpstruth.org/', labor=True, basis='truth_posts', basis_wert=posts)
+
+
+PEGEL_STATIONEN = (
+    ('Hamburg St. Pauli', 'd488c5cc-4de9-4631-8ce1-0db0e700b546'),
+    ('Hamburg-Harburg', '706e5110-c5e2-4915-9989-c071fcb492ec'),
+)
+
+
+def q_pegel():
+    """Elbe-Pegel Hamburg (WSV PEGELONLINE, offen): Tide und 7-Tage-Maximum.
+
+    Nur Labor: Tide ist normal; auffaellig wird es erst bei Sturmflut. Zeigt den
+    lokalen Hochwasser-Blick (Elbe an St. Pauli und Harburg).
+    """
+    jetzt = time.time()
+    teile = []
+    werte = []
+    for name, uid in PEGEL_STATIONEN:
+        d = json.loads(hole('https://www.pegelonline.wsv.de/webservices/rest-api/v2/stations/'
+                            '%s/W/measurements.json?start=P7D' % uid, 25))
+        if not d:
+            continue
+        cur = float(d[-1]['value'])
+        mx = max(float(x['value']) for x in d)
+        pct = 100.0 * sum(1 for x in d if float(x['value']) < cur) / len(d)
+        teile.append('%s: %.0f cm (7-Tage-Max %.0f, Rang %.0f%%)' % (name, cur, mx, pct))
+        werte.append(cur)
+    if not werte:
+        raise RuntimeError('keine Pegeldaten')
+    return dict(level=None, wert='%.0f cm' % werte[0],
+                text='Pegel Elbe (PEGELONLINE): ' + '; '.join(teile) + ' (Labor: lokaler Hochwasser-Blick).',
+                url='https://www.pegelonline.wsv.de/gast/start', labor=True, status='lab')
 
 
 def q_pizza():
@@ -1072,6 +1125,7 @@ QUELLEN = [
     ('telegram', 'militaer', 'Telegram-Krisenkanäle (Labor)', q_telegram, True, 5),
     ('nachrichten', 'militaer', 'Nachrichten-Schlagzeilen (RSS)', q_nachrichten, False, 5),
     ('truth', 'militaer', 'Truth Social Trump (Archiv, Labor)', q_truth, True, 10),
+    ('pegel', 'natur', 'Pegel Elbe Hamburg (Labor)', q_pegel, True, 15),
     ('ioda', 'netz', 'IODA Internet-Ausfälle', q_ioda, False, 10),
     ('cf_radar', 'netz', 'Cloudflare Radar Anomalien', q_cf_radar, False, 10),
     ('gegenstelle', 'netz', 'Zweitinstanz (Gegenprobe)', q_gegenstelle, False, 2),
@@ -1154,6 +1208,25 @@ def hole_quelle(qid, gruppe, label, fn, labor_vorgabe, ttl_min):
         c.close()
         return e
     except Exception as ex:
+        # Letzte gute Zwischenkopie: bis 3 Stunden alter Wert wird als "veraltet"
+        # gezeigt (Stufe None), erst danach gilt die Quelle als blind.
+        try:
+            c = db()
+            zeile = c.execute('SELECT ts, wert FROM roh WHERE name=?', ('q:' + qid,)).fetchone()
+            c.close()
+            if zeile:
+                alter = zeit - zeile[0]
+                alt = json.loads(zeile[1])
+                if 0 <= alter <= 3 * 3600 and alt.get('status') in ('ok', 'lab'):
+                    st = dict(alt)
+                    st['ts'] = zeit
+                    st['level'] = None
+                    st['status'] = 'veraltet'
+                    st['text'] = ('VERALTET (letzter guter Wert vor %d Minuten): %s'
+                                  % (alter // 60, alt.get('text', '')))
+                    return st
+        except Exception:
+            pass
         e = dict(id=qid, ts=zeit, gruppe=gruppe, label=label, level=None, wert='',
                  text='Quelle nicht erreichbar: %s' % type(ex).__name__,
                  url='', status='blind', labor=1 if labor_vorgabe else 0,
