@@ -3,7 +3,7 @@
 **Combine open sources, condense them into one scale, push it to your phone before it is too late.**
 
 Lagewarn is a small self-hosted crisis monitor: a Python service with **no dependencies
-beyond the standard library**, a web page, and a tiny Android app. It polls **21 open
+beyond the standard library**, a web page, and a tiny Android app. It polls **22 open
 sources** (authorities, network, nature, military and market signals), reduces them to
 **four domains** and one **overall alert level from 0 (calm) to 4 (critical)**, explains
 every assessment with a reason and a source link, and delivers changes **within seconds**
