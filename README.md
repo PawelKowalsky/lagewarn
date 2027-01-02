@@ -52,10 +52,11 @@ Ehrlich benannte Grenzen:
 | Bereich | Was Lagewarn macht |
 |---|---|
 | **Warnskala 0–4** | Ruhig · Beobachten · Erhöht (Alarm) · Hoch · Kritisch, für vier Bereiche und gesamt |
-| **21 Quellen** | Amtliches, Netzlage, Natur, Militär/Weltlage, eigene Dienste, Laborquellen |
+| **22 Quellen** | Amtliches, Netzlage, Natur, Militär/Weltlage, eigene Dienste, Laborquellen |
 | **Fusion** | Mehrere schwache Signale zusammen können eine Stufe ergeben (Log-Odds-Summe) |
 | **Tempo** | Anstieg der letzten Läufe wird mitgeführt — schnelle Sprünge zählen mehr als langsames Klettern |
 | **Hysterese** | Anhebung nach 2 gleichen Messungen, ab Stufe 2 sofort; Senkung nach 3 |
+| **Nachlauf** | War die Gesamtstufe ≥ 2, bleibt sie 12 Stunden mindestens bei 1 — der Zustand überdauert die erste Nachrichtenwelle |
 | **Baseline je Wochentag × Stunde** | Median derselben Stunde am selben Wochentag (21 Tage) — kein Fehlalarm, weil Sonntag ist |
 | **Cache je Quelle** | Schnelle Quellen alle 60 s, langsame stundenweise — der Dienst läuft im Minutentakt |
 | **SSE-Push** | `/api/stream`: jede Änderung in unter 2 s, Herzschlag alle 15 s |
@@ -86,7 +87,7 @@ Ehrlich benannte Grenzen:
 
 Wo Physik harte Grenzen setzt, gilt ein absoluter Maßstab: Ortsdosisleistung
 über 0,5 µSv/h → 1, über 3 → 2. USGS-Erdbeben ab M6 → 2, ab M7 → 3. Telegram:
-ab 6 Krisenstichwörtern in einer Stunde → 1, ab 12 → 2. Nachrichten: ab 4 Krisenschlagzeilen in 3 h → 1, ab 9 → 2, ab 16 → 3.
+ab 6 Krisenstichwörtern in einer Stunde → 1, ab 12 → 2. Nachrichten: ab 6 Krisenschlagzeilen in 6 h → 1, ab 12 → 2, ab 20 → 3. Truth Social: ab 2 Treffern in 6 h → 1, ab 4 → 2.
 
 **Fusion (Log-Odds).** Jede Quelle trägt je Stufe Gewicht zur Gruppe bei
 (0 → 0; 1 → 0,35; 2 → 0,95; 3 → 1,70; 4 → 2,60). Summe ≥ 1,25 hebt die Gruppe
@@ -110,7 +111,7 @@ statt an eingetippten Zahlen zu hängen.
 
 ---
 
-## Die Quellen (21)
+## Die Quellen (22)
 
 | # | Quelle | Bereich | Größe | Was sie sagt |
 |---|---|---|---|---|
@@ -125,14 +126,15 @@ statt an eingetippten Zahlen zu hängen.
 | 9 | USGS significant earthquakes | Natur | Tagesmaximum der Magnitude | Großbeben |
 | 10 | BfS Ortsdosisleistung (WFS) | Natur | Median/Maximum µg/h, 1.560 Messstellen | radiologische Lage — Vorlauf vor jeder Meldung |
 | 11 | Wikipedia-Aufrufe (de) | Natur | Aufrufe 8 Krisenartikel vs. Vorwoche | Bevölkerungsreaktion, 10–60 min vor Medien |
-| 12 | GDELT 15-Minuten-Export | Militär | Material-Conflict-Ereignisse, je URL entdoppelt, Landesspitze auf 15 % gedeckelt | Weltereignisse nahezu live |
+| 12 | GDELT 15-Minuten-Export | Militär | Material-Conflict-Ereignisse, je URL entdoppelt, Landesspitze auf 25 % gedeckelt | Weltereignisse nahezu live |
 | 13 | OpenSky (`LABOR`) | Militär | Flugzeuge über DE, Positionsprobe | Luftraumdichte, -sperrung fällt auf |
 | 14 | Pizza-Index (`LABOR`) | Militär | – (keine Quelle) | Platzhalter, ehrlich dokumentiert |
 | 15 | Märkte Öl/Gold/VIX (Yahoo) | Militär | Tagesveränderung | Risikoeinpreisung, Stunden bis Tage Vorlauf |
 | 16 | Polymarket (Gamma-API) | Militär | Summe Ja-Wahrscheinlichkeiten Eskalationsmärkte | aggregierte Prognose |
 | 17 | Eigene Dienste + Fremdziele + DNS | Netz | Erreichbarkeit, DNS | „nur mein Anschluss" vs. „Netz weg" |
 | 18 | Telegram-Krisenkanäle (`LABOR`) | Militär | Beiträge/60 min, Beiträge mit Krisenstichwort | soziales Frühwarnsignal (Vorlauf) |
-| 21 | Nachrichten-Schlagzeilen (RSS) | Militär | Schlagzeilen mit Krisenstichwort in 3 h (Tagesschau, BBC, Sky) | redaktionell geprüft, langsamer als Telegram |
+| 21 | Nachrichten-Schlagzeilen (RSS) | Militär | Schlagzeilen mit Krisenstichwort in 6 h (Tagesschau, BBC, Sky, Bild) | redaktionell geprüft, langsamer als Telegram |
+| 22 | Truth Social (Archiv trumpstruth.org, `LABOR`) | Militär | Trumps Beiträge/6 h, mit Krisenstichwort | Direktaussagen des US-Präsidenten, hoher Rauschanteil |
 | 19 | IODA (Georgia Tech) | Netz | Ausfallereignisse/Stunde | weltweite Störungen aus BGP/Ping |
 | 20 | Cloudflare Radar (Token) | Netz | bestätigte Verkehrsanomalien/24 h | weltweite Ausfallmuster |
 

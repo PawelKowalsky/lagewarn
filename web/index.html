@@ -170,7 +170,9 @@ function zeichne() {
   });
   const z = document.getElementById('zahl'); z.textContent = s; z.style.color = FARBEN[s];
   document.getElementById('text').textContent = daten.stufe_text;
-  document.getElementById('zusatz').textContent = daten.gruppen.map(g => g.name.split(' ')[0] + ' ' + STUFEN[g.stufe]).join(' · ');
+  let ztext = daten.gruppen.map(g => g.name.split(' ')[0] + ' ' + STUFEN[g.stufe]).join(' · ');
+  if (daten.nachlauf_bis && daten.nachlauf_bis * 1000 > Date.now()) ztext += ' · Nachlauf aktiv bis ' + new Date(daten.nachlauf_bis * 1000).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+  document.getElementById('zusatz').textContent = ztext;
 
   const bl = document.getElementById('blind');
   if (daten.blind && daten.blind.length) {

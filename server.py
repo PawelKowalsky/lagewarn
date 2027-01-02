@@ -91,6 +91,11 @@ def lade_lage():
             'url': g['url']} for g in c.execute('SELECT * FROM geo')]
     fusion = roh_wert(c, 'fusion', {}) or {}
     testalarm = roh_wert(c, 'testalarm', 0) or 0
+    try:
+        nachlauf = float(roh_wert(c, 'nachlauf', 0) or 0)
+    except Exception:
+        nachlauf = 0
+    nachlauf_bis = int(nachlauf + 12 * 3600) if nachlauf else 0
     feedback_anzahl = c.execute('SELECT COUNT(*) FROM feedback WHERE ts>?',
                                 (time.time() - 30 * 86400,)).fetchone()[0]
     alarme_30d = c.execute('SELECT COUNT(*) FROM alarme WHERE stufe>=1 AND ts>?',
@@ -115,6 +120,7 @@ def lade_lage():
         'blind': [b['id'] for b in blind], 'blind_seit': blind,
         'geo': geo,
         'testalarm': testalarm,
+        'nachlauf_bis': nachlauf_bis,
         'fehlalarme': feedback_anzahl, 'alarme_30d': alarme_30d,
         'letzter_alarm': ({'ts': letzter_alarm['ts'], 'stufe': letzter_alarm['stufe'],
                            'text': letzter_alarm['text'][:400]} if letzter_alarm else None),

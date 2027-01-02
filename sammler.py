@@ -616,7 +616,7 @@ def q_gdelt():
         treffer.sort(reverse=True)
         geo = [dict(typ='konflikt', lat=t[1], lon=t[2], titel=t[3],
                     url=t[3] if t[3].startswith('http') else '') for t in treffer[:25]]
-        deckel = 0.15 * gewicht
+        deckel = 0.25 * gewicht
         bereinigt = sum(min(x, deckel) for x in je_land.values()) if je_land else gewicht
         spitze = max(je_land.items(), key=lambda kv: kv[1]) if je_land else ('', 0)
         w = {'konflikt': konflikt, 'gewicht': bereinigt, 'roh': gewicht, 'entdoppelt': 1,
@@ -633,7 +633,7 @@ def q_gdelt():
     verhaeltnis = (gew / med) if (med and med > 0) else None
     lv = faktor_zu_stufe(verhaeltnis, 1.5, 2.5, 4.0)
     text = ('GDELT-Konfliktereignisse (Material Conflict, je URL entdoppelt), bereinigtes Gewicht: %.0f '
-            '(roh %.0f, groesstes Land %s mit %.0f %%, gedeckelt auf 15 %%)'
+            '(roh %.0f, groesstes Land %s mit %.0f %%, gedeckelt auf 25 %%)'
             % (gew, w.get('roh', gew), w.get('spitze', '-'), w.get('anteil', 0) * 100))
     if verhaeltnis is not None:
         text += ', Faktor %.1f gegen Bezug %.0f (%s, %d Werte)' % (verhaeltnis, med, wie, anzahl)
@@ -868,6 +868,7 @@ NACHRICHTEN_FEEDS = (
     ('Tagesschau', 'https://www.tagesschau.de/xml/rss2/'),
     ('BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml'),
     ('Sky News', 'https://feeds.skynews.com/feeds/rss/world.xml'),
+    ('Bild', 'https://www.bild.de/rss-feeds/rss-16725492,feed=news.bild.html'),
 )
 
 KRIEGSWORTE = re.compile(r'(?i)(krieg|angriff|angriffe|rakete|raketen|explosion|anschlag|notstand|'
@@ -900,7 +901,7 @@ def q_nachrichten():
                 ts = email.utils.parsedate_to_datetime(d).timestamp()
             except Exception:
                 continue
-            if jetzt - ts > 3 * 3600:
+            if jetzt - ts > 6 * 3600:
                 continue
             alle += 1
             if KRIEGSWORTE.search(titel):
@@ -912,13 +913,13 @@ def q_nachrichten():
     med, anzahl, wie = bezug('rss_treffer')
     faktor = (hits / med) if (med and med > 0) else None
     lv = faktor_zu_stufe(faktor, 2.0, 3.0, 5.0)
-    if hits >= 4:
+    if hits >= 6:
         lv = max(lv, 1)
-    if hits >= 9:
+    if hits >= 12:
         lv = max(lv, 2)
-    if hits >= 16:
+    if hits >= 20:
         lv = max(lv, 3)
-    text = ('Nachrichten (Tagesschau, BBC World, Sky News; letzte 3 h): %d von %d Schlagzeilen '
+    text = ('Nachrichten (Tagesschau, BBC World, Sky News, Bild; letzte 6 h): %d von %d Schlagzeilen '
             'mit Krisenstichwort' % (hits, alle))
     if beispiel:
         text += ', z. B. „%s“' % beispiel
@@ -929,6 +930,55 @@ def q_nachrichten():
     text += '.'
     return dict(level=lv, wert='%d Treffer' % hits, text=text,
                 url='https://www.tagesschau.de/', basis='rss_treffer', basis_wert=hits)
+
+
+def q_truth():
+    """Truth Social von Trump ueber das oeffentliche Archiv trumpstruth.org (RSS).
+
+    Gezaehlt: Beitraege der letzten 6 Stunden und solche mit Krisenstichwort.
+    direct (truthsocial.com) blockt Serverzugriffe (403), das Archiv nicht.
+    """
+    jetzt = time.time()
+    muster = re.compile(r'(?i)(strike|strikes|struck|killed|dead\b|war\b|attack|missile|nuclear|'
+                        r'military|troops|invasion|bomb|explosion|assassination|emergency)')
+    try:
+        root = ET.fromstring(hole('https://trumpstruth.org/feed', 25))
+    except Exception as e:
+        raise e
+    posts = 0
+    treffer = 0
+    neueste = ''
+    for it in root.iter('item'):
+        d = it.findtext('pubDate') or ''
+        try:
+            ts = email.utils.parsedate_to_datetime(d).timestamp()
+        except Exception:
+            continue
+        if jetzt - ts > 6 * 3600:
+            continue
+        posts += 1
+        txt = ((it.findtext('title') or '') + ' ' + (it.findtext('description') or ''))
+        txt = re.sub(r'<[^>]+>', ' ', txt)
+        if muster.search(txt):
+            treffer += 1
+            neueste = re.sub(r'\s+', ' ', txt).strip()[:120]
+    med, anzahl, wie = bezug('truth_posts')
+    faktor = (posts / med) if (med and med > 0) else None
+    lv = faktor_zu_stufe(faktor, 2.0, 3.0, 5.0)
+    if treffer >= 2:
+        lv = max(lv, 1)
+    if treffer >= 4:
+        lv = max(lv, 2)
+    text = 'Truth Social (Trump, Archiv): %d Beitraege in 6 h, davon %d mit Krisenstichwort' % (posts, treffer)
+    if treffer:
+        text += ' (z. B. „%s")' % neueste
+    if faktor is not None:
+        text += ', Faktor %.2f gegen Bezug %.1f (%s)' % (faktor, med, wie)
+    else:
+        text += ' — Bezug lernt noch (%d Werte)' % anzahl
+    text += ' (Labor: Direktaussagen, hoher Rauschanteil).'
+    return dict(level=lv, wert='%d Beitr.' % posts, text=text,
+                url='https://trumpstruth.org/', labor=True, basis='truth_posts', basis_wert=posts)
 
 
 def q_pizza():
@@ -1021,6 +1071,7 @@ QUELLEN = [
     ('eigen', 'netz', 'Eigene Dienste, Fremdziele, DNS', q_eigen, False, 2),
     ('telegram', 'militaer', 'Telegram-Krisenkanäle (Labor)', q_telegram, True, 5),
     ('nachrichten', 'militaer', 'Nachrichten-Schlagzeilen (RSS)', q_nachrichten, False, 5),
+    ('truth', 'militaer', 'Truth Social Trump (Archiv, Labor)', q_truth, True, 10),
     ('ioda', 'netz', 'IODA Internet-Ausfälle', q_ioda, False, 10),
     ('cf_radar', 'netz', 'Cloudflare Radar Anomalien', q_cf_radar, False, 10),
     ('gegenstelle', 'netz', 'Zweitinstanz (Gegenprobe)', q_gegenstelle, False, 2),
@@ -1246,6 +1297,27 @@ def main():
     vorher = vorher_zeile[0] if vorher_zeile else 0
     bestaetigt = {gid: hysterese(c, gid, kandidaten[gid]) for gid, _ in GRUPPEN}
     roh_gesamt = max(kandidaten.values()) if kandidaten else 0
+
+    # Nachlauf: war die Gesamtstufe schon einmal >= 2, bleibt sie 12 Stunden
+    # mindestens bei 1 ("Beobachten") — der Zustand ueberdauert die erste Welle.
+    nachlauf = 0.0
+    try:
+        zeile = c.execute('SELECT wert FROM roh WHERE name=?', ('nachlauf',)).fetchone()
+        if zeile:
+            nachlauf = float(zeile[0])
+    except Exception:
+        nachlauf = 0.0
+    if not nachlauf:
+        letzter = c.execute('SELECT MAX(ts) FROM alarme WHERE stufe>=2 AND ts>=?',
+                            (jetzt - 12 * 3600,)).fetchone()
+        if letzter and letzter[0]:
+            nachlauf = float(letzter[0])
+    if roh_gesamt >= 2:
+        nachlauf = jetzt
+    elif roh_gesamt < 1 and nachlauf and (jetzt - nachlauf) < 12 * 3600:
+        roh_gesamt = 1
+    c.execute('INSERT OR REPLACE INTO roh(name, ts, wert) VALUES(?,?,?)',
+              ('nachlauf', jetzt, str(nachlauf)))
     gesamt = hysterese(c, 'gesamt', roh_gesamt)
 
     c.execute('INSERT OR REPLACE INTO verlauf(ts, gesamt, cyber, netz, natur, militaer) VALUES(?,?,?,?,?,?)',

@@ -36,10 +36,11 @@ Stated limits:
 | Feature | What it does |
 |---|---|
 | **Scale 0–4** | Calm · Watch · Elevated (alarm) · High · Critical — per domain and overall |
-| **21 sources** | Authorities, network, nature, military/world, own services, lab |
+| **22 sources** | Authorities, network, nature, military/world, own services, lab |
 | **Fusion** | Several weak signals together can raise a level (log-odds sum) |
 | **Tempo** | Change over recent runs is tracked; jumps weigh more than slow creep |
 | **Hysteresis** | Two matching readings to raise (level 2+ immediately), three to lower |
+| **Run-down** | Once the overall level reached ≥ 2 it stays at least 1 for 12 hours |
 | **Per weekday × hour baseline** | Median of the same hour on the same weekday (21 days) |
 | **Percentile calibration** | From 120 stored values the rank in own 30-day history counts too (≥90th → 1, ≥97th → 2, ≥99.5th → 3) |
 | **Local radius** | NINA/DWD warnings filtered to the warned places within ~200 km of Hamburg |
@@ -79,7 +80,7 @@ readings; lowering needs three.
 over up to 21 days is used (fallback: daily median). From 120 stored values the
 percentile rank in the last 30 days is added.
 
-## Sources (21)
+## Sources (22)
 
 | # | Source | Domain | Quantity | Meaning |
 |---|---|---|---|---|
@@ -103,7 +104,8 @@ percentile rank in the last 30 days is added.
 | 18 | Telegram crisis channels (`LABOR`) | Military | posts/60 min, posts with crisis keyword | social early-warning signal |
 | 19 | IODA | Network | outage events/hour | global disruptions |
 | 20 | Cloudflare Radar (token) | Network | verified traffic anomalies/24 h | worldwide outage patterns |
-| 21 | News headlines (RSS) | Military | crisis-keyword headlines in 3 h (Tagesschau, BBC, Sky) | editorial, slower than Telegram |
+| 21 | News headlines (RSS) | Military | crisis-keyword headlines in 6 h (Tagesschau, BBC, Sky, Bild) | editorial, slower than Telegram |
+| 22 | Truth Social (archive trumpstruth.org, `LABOR`) | Military | Trump posts/6 h, with crisis keyword | direct statements, noisy |
 
 ## Download the app
 
