@@ -97,14 +97,11 @@ Einzelquelle auslöst: Flugverkehr fällt, Netzfrequenz bröckelt, IODA meldet A
 braucht zwei gleiche Messungen; gesenkt wird erst nach drei gleichen Messungen.
 Damit flackert die Skala nicht.
 
-**Basis.** Pro Quelle wird ausschließlich der Median derselben **Stunde am selben
-Wochentag** aus bis zu 21 Tagen gebildet (mindestens 6 Werte). Fehlt sie, gilt
-„Bezug lernt noch" und die Quelle bleibt auf 0 — lieber schweigen als mit einem
-Tagesmedian (Nacht und Tag gemischt) den normalen Tagesanstieg zum Alarm machen.
-
-**Lernphase.** Solange die Historie einer Quelle kürzer als 12 Stunden ist, gilt sie als
-„Bezug lernt noch" und kann allein keine Stufe auslösen (Verhältnisquellen bleiben 0);
-die gleiche Stunde zählt erst, wenn sie aus mindestens zwei Kalendertagen stammt.
+**Basis.** Pro Quelle wird ausschließlich der Median derselben **Tagesstunde** aus bis zu
+21 Tagen gebildet (mindestens 6 Werte, davon mindestens einer von einem früheren Tag).
+Wochentag zählt nicht — sonst gäbe es eine Woche lang keinen Bezug. Fehlt die Stunde,
+gilt „Bezug lernt noch" und die Quelle bleibt auf 0: lieber schweigen, als mit einem
+Tagesmedian (Nacht und Tag gemischt) den normalen Tagesanstieg zum Alarm zu machen.
 
 **Perzentil-Kalibrierung.** Zusätzlich zum Faktor zählt ab 120 gespeicherten Werten der
 Rang in der eigenen 30-Tage-Verteilung: ab dem 90. Perzentil Stufe 1, ab 97. Stufe 2,

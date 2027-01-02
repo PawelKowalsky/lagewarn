@@ -143,13 +143,17 @@ def bezug(name, tage=21, min_n=6):
     if not zeilen:
         return None, 0, 'keine Werte'
     lt = time.localtime(jetzt)
-    gleich = [(ts, w) for ts, w in zeilen
-              if time.localtime(ts).tm_wday == lt.tm_wday and time.localtime(ts).tm_hour == lt.tm_hour]
+    heute = time.strftime('%Y%m%d', lt)
+    # Gleiche Tagesstunde ueber die verfuegbaren Tage hinweg (Wochentag zaehlt
+    # nicht, sonst fehlt eine Woche lang jeder Bezug). Mindestens ein Wert muss
+    # von einem frueheren Tag stammen — sonst waere die Basis die aktuelle Minute.
+    gleich = [(ts, w) for ts, w in zeilen if time.localtime(ts).tm_hour == lt.tm_hour]
+    frueher = [w for ts, w in gleich if time.strftime('%Y%m%d', time.localtime(ts)) != heute]
     tage_gleich = len({time.strftime('%Y%m%d', time.localtime(ts)) for ts, _ in gleich})
-    if len(gleich) >= min_n:
+    if len(gleich) >= min_n and frueher:
         return (statistics.median(w for _, w in gleich), len(gleich),
-                'gleiche Stunde, %d Tage' % tage_gleich)
-    return None, len(gleich), 'lernt noch (gleiche Stunde: %d Werte)' % len(gleich)
+                'gleiche Tagesstunde, %d Tage' % tage_gleich)
+    return None, len(gleich), 'lernt noch (gleiche Tagesstunde: %d Werte)' % len(gleich)
 
 
 def faktor_zu_stufe(verhaeltnis, s1=1.5, s2=2.5, s3=4.0):
@@ -876,7 +880,7 @@ QUELLEN = [
     ('kev', 'cyber', 'CISA KEV Katalog', q_kev, False, 60),
     ('github_status', 'cyber', 'GitHub Status', q_github_status, False, 5),
     ('github_poc', 'cyber', 'GitHub PoC-Repos (Labor)', q_github_poc, True, 30),
-    ('epss', 'cyber', 'EPSS FIRST (Vorlauf)', q_epss, False, 360),
+    ('epss', 'cyber', 'EPSS FIRST (Vorlauf)', q_epss, False, 120),
     ('nina_mowas', 'natur', 'BBK NINA MOWAS', q_nina_mowas, False, 5),
     ('nina_dwd', 'natur', 'DWD Wetterwarnungen', q_nina_dwd, False, 10),
     ('usgs', 'natur', 'USGS Erdbeben', q_usgs, False, 10),
