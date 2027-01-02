@@ -84,14 +84,14 @@ Ehrlich benannte Grenzen:
 | ≥ 2,5 | 2 erhöht |
 | ≥ 4,0 | 3 hoch |
 
-Wo Physik harte Grenzen setzt, gilt ein absoluter Maßstab: Netzfrequenz außerhalb
-49,8–50,2 Hz → 1, unter 49,5/über 50,5 Hz → 2, unter 49,0 Hz → 4. Ortsdosisleistung
-über 0,5 µSv/h → 1, über 3 → 2. USGS-Erdbeben ab M6 → 2, ab M7 → 3.
+Wo Physik harte Grenzen setzt, gilt ein absoluter Maßstab: Ortsdosisleistung
+über 0,5 µSv/h → 1, über 3 → 2. USGS-Erdbeben ab M6 → 2, ab M7 → 3. Telegram:
+ab 6 Krisenstichwörtern in einer Stunde → 1, ab 12 → 2.
 
 **Fusion (Log-Odds).** Jede Quelle trägt je Stufe Gewicht zur Gruppe bei
 (0 → 0; 1 → 0,35; 2 → 0,95; 3 → 1,70; 4 → 2,60). Summe ≥ 1,25 hebt die Gruppe
 mindestens auf 2, ≥ 2,5 auf 3, ≥ 4,0 auf 4. So erkennt die Skala Muster, die keine
-Einzelquelle auslöst: Flugverkehr fällt, Netzfrequenz bröckelt, IODA meldet Ausfälle.
+Einzelquelle auslöst: Flugverkehr fällt, IODA meldet Ausfälle, Telegram-Kanäle schlagen aus.
 
 **Hysterese.** Ein Sprung auf Stufe 2 wird sofort bestätigt (kein Warten). Stufe 1
 braucht zwei gleiche Messungen; gesenkt wird erst nach drei gleichen Messungen.
@@ -131,7 +131,7 @@ statt an eingetippten Zahlen zu hängen.
 | 15 | Märkte Öl/Gold/VIX (Yahoo) | Militär | Tagesveränderung | Risikoeinpreisung, Stunden bis Tage Vorlauf |
 | 16 | Polymarket (Gamma-API) | Militär | Summe Ja-Wahrscheinlichkeiten Eskalationsmärkte | aggregierte Prognose |
 | 17 | Eigene Dienste + Fremdziele + DNS | Netz | Erreichbarkeit, DNS | „nur mein Anschluss" vs. „Netz weg" |
-| 18 | Netzfrequenz (Energy-Charts v1) | Netz | Hz, Abruf im 30-min-Cache | Frühsignal für Netzstress/Blackout |
+| 18 | Telegram-Krisenkanäle (`LABOR`) | Militär | Beiträge/60 min, Beiträge mit Krisenstichwort | soziales Frühwarnsignal (Vorlauf) |
 | 19 | IODA (Georgia Tech) | Netz | Ausfallereignisse/Stunde | weltweite Störungen aus BGP/Ping |
 | 20 | Cloudflare Radar (Token) | Netz | bestätigte Verkehrsanomalien/24 h | weltweite Ausfallmuster |
 
