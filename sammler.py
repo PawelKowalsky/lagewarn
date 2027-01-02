@@ -898,7 +898,12 @@ QUELLEN = [
 
 
 def perzentil_stufe(name, wert, tage=30, min_n=120):
-    """Selbstkalibrierung: Rang des aktuellen Wertes in der eigenen 30-Tage-Historie."""
+    """Selbstkalibrierung: Rang in der eigenen Historie — aber nur bei echter Abweichung.
+
+    Ohne Effektgroesse ist der Rang wertlos: in einer fast konstanten Reihe
+    (IODA 203..207, Radar 0..6) ist jede kleine Schwankung das 100. Perzentil.
+    Deshalb zaehlt das Perzentil erst ab 1,3x Median; bei Median 0 gar nicht.
+    """
     jetzt = time.time()
     c = db()
     try:
@@ -909,8 +914,11 @@ def perzentil_stufe(name, wert, tage=30, min_n=120):
         c.close()
     if len(werte) < min_n:
         return 0, None
+    median = statistics.median(werte)
     kleiner = sum(1 for w in werte if w < wert)
     rang = kleiner / len(werte)
+    if median <= 0 or wert < 1.3 * median:
+        return 0, rang
     if rang >= 0.995:
         return 3, rang
     if rang >= 0.97:
@@ -1123,8 +1131,11 @@ def main():
                    'Die Warnstufe ist von %d auf %d gestiegen.\n\n%s\n\n'
                    'Anzeige: https://v53970.1blu.de/lagewarn/\n' % (vorher, gesamt, text))
     elif gesamt > vorher:
+        bez = [e for e in ergebnisse
+               if not e['labor'] and isinstance(e.get('level'), (int, float)) and e['level'] > 0]
+        kurz = '; '.join('%s: %s' % (e['label'], e['text'][:160]) for e in bez) or 'Stufe gestiegen'
         c.execute('INSERT INTO alarme(ts, stufe, gruppe, text) VALUES(?,?,?,?)',
-                  (jetzt, gesamt, 'gesamt', 'Stufe gestiegen'))
+                  (jetzt, gesamt, 'gesamt', kurz))
 
     blinde = [e['id'] for e in ergebnisse if e['status'] == 'blind']
     for e in ergebnisse:
