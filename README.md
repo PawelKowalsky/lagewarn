@@ -52,7 +52,7 @@ Ehrlich benannte Grenzen:
 | Bereich | Was Lagewarn macht |
 |---|---|
 | **Warnskala 0–4** | Ruhig · Beobachten · Erhöht (Alarm) · Hoch · Kritisch, für vier Bereiche und gesamt |
-| **20 Quellen** | Amtliches, Netzlage, Natur, Militär/Weltlage, eigene Dienste, Laborquellen |
+| **21 Quellen** | Amtliches, Netzlage, Natur, Militär/Weltlage, eigene Dienste, Laborquellen |
 | **Fusion** | Mehrere schwache Signale zusammen können eine Stufe ergeben (Log-Odds-Summe) |
 | **Tempo** | Anstieg der letzten Läufe wird mitgeführt — schnelle Sprünge zählen mehr als langsames Klettern |
 | **Hysterese** | Anhebung nach 2 gleichen Messungen, ab Stufe 2 sofort; Senkung nach 3 |
@@ -86,7 +86,7 @@ Ehrlich benannte Grenzen:
 
 Wo Physik harte Grenzen setzt, gilt ein absoluter Maßstab: Ortsdosisleistung
 über 0,5 µSv/h → 1, über 3 → 2. USGS-Erdbeben ab M6 → 2, ab M7 → 3. Telegram:
-ab 6 Krisenstichwörtern in einer Stunde → 1, ab 12 → 2.
+ab 6 Krisenstichwörtern in einer Stunde → 1, ab 12 → 2. Nachrichten: ab 4 Krisenschlagzeilen in 3 h → 1, ab 9 → 2, ab 16 → 3.
 
 **Fusion (Log-Odds).** Jede Quelle trägt je Stufe Gewicht zur Gruppe bei
 (0 → 0; 1 → 0,35; 2 → 0,95; 3 → 1,70; 4 → 2,60). Summe ≥ 1,25 hebt die Gruppe
@@ -110,7 +110,7 @@ statt an eingetippten Zahlen zu hängen.
 
 ---
 
-## Die Quellen (20)
+## Die Quellen (21)
 
 | # | Quelle | Bereich | Größe | Was sie sagt |
 |---|---|---|---|---|
@@ -132,6 +132,7 @@ statt an eingetippten Zahlen zu hängen.
 | 16 | Polymarket (Gamma-API) | Militär | Summe Ja-Wahrscheinlichkeiten Eskalationsmärkte | aggregierte Prognose |
 | 17 | Eigene Dienste + Fremdziele + DNS | Netz | Erreichbarkeit, DNS | „nur mein Anschluss" vs. „Netz weg" |
 | 18 | Telegram-Krisenkanäle (`LABOR`) | Militär | Beiträge/60 min, Beiträge mit Krisenstichwort | soziales Frühwarnsignal (Vorlauf) |
+| 21 | Nachrichten-Schlagzeilen (RSS) | Militär | Schlagzeilen mit Krisenstichwort in 3 h (Tagesschau, BBC, Sky) | redaktionell geprüft, langsamer als Telegram |
 | 19 | IODA (Georgia Tech) | Netz | Ausfallereignisse/Stunde | weltweite Störungen aus BGP/Ping |
 | 20 | Cloudflare Radar (Token) | Netz | bestätigte Verkehrsanomalien/24 h | weltweite Ausfallmuster |
 

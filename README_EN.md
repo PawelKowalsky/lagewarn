@@ -36,7 +36,7 @@ Stated limits:
 | Feature | What it does |
 |---|---|
 | **Scale 0–4** | Calm · Watch · Elevated (alarm) · High · Critical — per domain and overall |
-| **20 sources** | Authorities, network, nature, military/world, own services, lab |
+| **21 sources** | Authorities, network, nature, military/world, own services, lab |
 | **Fusion** | Several weak signals together can raise a level (log-odds sum) |
 | **Tempo** | Change over recent runs is tracked; jumps weigh more than slow creep |
 | **Hysteresis** | Two matching readings to raise (level 2+ immediately), three to lower |
@@ -79,7 +79,7 @@ readings; lowering needs three.
 over up to 21 days is used (fallback: daily median). From 120 stored values the
 percentile rank in the last 30 days is added.
 
-## Sources (20)
+## Sources (21)
 
 | # | Source | Domain | Quantity | Meaning |
 |---|---|---|---|---|
@@ -103,6 +103,7 @@ percentile rank in the last 30 days is added.
 | 18 | Telegram crisis channels (`LABOR`) | Military | posts/60 min, posts with crisis keyword | social early-warning signal |
 | 19 | IODA | Network | outage events/hour | global disruptions |
 | 20 | Cloudflare Radar (token) | Network | verified traffic anomalies/24 h | worldwide outage patterns |
+| 21 | News headlines (RSS) | Military | crisis-keyword headlines in 3 h (Tagesschau, BBC, Sky) | editorial, slower than Telegram |
 
 ## Download the app
 

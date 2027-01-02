@@ -864,6 +864,73 @@ def q_telegram():
                 basis='tg_posts', basis_wert=posts)
 
 
+NACHRICHTEN_FEEDS = (
+    ('Tagesschau', 'https://www.tagesschau.de/xml/rss2/'),
+    ('BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml'),
+    ('Sky News', 'https://feeds.skynews.com/feeds/rss/world.xml'),
+)
+
+KRIEGSWORTE = re.compile(r'(?i)(krieg|angriff|angriffe|rakete|raketen|explosion|anschlag|notstand|'
+                         r'katastrophe|cyberangriff|evakuier|tote|todesopfer|opfer|strike|strikes|'
+                         r'attack|attacks|missile|missiles|explosion|emergency|evacuat|killed|war\b|invasion)')
+
+
+def q_nachrichten():
+    """Schlagzeilen aus Tagesschau, BBC World und Sky News (RSS, ohne Schluessel).
+
+    Gezaehlt werden Schlagzeilen der letzten 3 Stunden mit Krisenstichwort.
+    Absolute Schwellen fuer den Anfang, spaeter zusaetzlich gegen die
+    gleiche Tagesstunde. Redaktionelle Quelle: langsamer als Telegram, dafuer geprueft.
+    """
+    jetzt = time.time()
+    hits = 0
+    alle = 0
+    beispiel = ''
+    erreichbar = 0
+    for name, u in NACHRICHTEN_FEEDS:
+        try:
+            root = ET.fromstring(hole(u, 20))
+            erreichbar += 1
+        except Exception:
+            continue
+        for it in root.iter('item'):
+            titel = it.findtext('title') or ''
+            d = it.findtext('pubDate') or ''
+            try:
+                ts = email.utils.parsedate_to_datetime(d).timestamp()
+            except Exception:
+                continue
+            if jetzt - ts > 3 * 3600:
+                continue
+            alle += 1
+            if KRIEGSWORTE.search(titel):
+                hits += 1
+                if not beispiel:
+                    beispiel = titel.strip()[:110]
+    if erreichbar == 0:
+        raise RuntimeError('kein Feed erreichbar')
+    med, anzahl, wie = bezug('rss_treffer')
+    faktor = (hits / med) if (med and med > 0) else None
+    lv = faktor_zu_stufe(faktor, 2.0, 3.0, 5.0)
+    if hits >= 4:
+        lv = max(lv, 1)
+    if hits >= 9:
+        lv = max(lv, 2)
+    if hits >= 16:
+        lv = max(lv, 3)
+    text = ('Nachrichten (Tagesschau, BBC World, Sky News; letzte 3 h): %d von %d Schlagzeilen '
+            'mit Krisenstichwort' % (hits, alle))
+    if beispiel:
+        text += ', z. B. „%s“' % beispiel
+    if faktor is not None:
+        text += '; Faktor %.2f gegen Bezug %.0f (%s)' % (faktor, med, wie)
+    else:
+        text += '; Bezug lernt noch (%d Werte)' % anzahl
+    text += '.'
+    return dict(level=lv, wert='%d Treffer' % hits, text=text,
+                url='https://www.tagesschau.de/', basis='rss_treffer', basis_wert=hits)
+
+
 def q_pizza():
     return dict(level=None, wert='keine Quelle',
                 text=('Pizza-Index: keine freie, belastbare Datenquelle (Google-Maps-Lieferdauer '
@@ -953,6 +1020,7 @@ QUELLEN = [
     ('polymarket', 'militaer', 'Polymarket Eskalation (Vorlauf)', q_polymarket, False, 10),
     ('eigen', 'netz', 'Eigene Dienste, Fremdziele, DNS', q_eigen, False, 2),
     ('telegram', 'militaer', 'Telegram-Krisenkanäle (Labor)', q_telegram, True, 5),
+    ('nachrichten', 'militaer', 'Nachrichten-Schlagzeilen (RSS)', q_nachrichten, False, 5),
     ('ioda', 'netz', 'IODA Internet-Ausfälle', q_ioda, False, 10),
     ('cf_radar', 'netz', 'Cloudflare Radar Anomalien', q_cf_radar, False, 10),
     ('gegenstelle', 'netz', 'Zweitinstanz (Gegenprobe)', q_gegenstelle, False, 2),
