@@ -27,7 +27,12 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(s.getUserAgentString() + " Lagewarn/1.1");
+        String appVer = "?";
+        try {
+            appVer = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) { }
+        // Version aus dem Paket, nicht fest verdrahtet (Logs zeigen so die echte Version)
+        s.setUserAgentString(s.getUserAgentString() + " Lagewarn/" + appVer);
         web.setWebViewClient(new WebViewClient());
         web.setOnLongClickListener(v -> {
             zeigeLog = true;

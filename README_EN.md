@@ -106,9 +106,9 @@ percentile rank in the last 30 days is added.
 
 ## Download the app
 
-- **Direct:** [`lagewarn-1.2.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.2.apk)
+- **Direct:** [`lagewarn-1.3.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.3.apk)
 - Release page: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
-- Repo copy: [`docs/lagewarn-1.2.apk`](docs/lagewarn-1.2.apk)
+- Repo copy: [`docs/lagewarn-1.3.apk`](docs/lagewarn-1.3.apk)
 - Android 8.0+ (API 26), signed release build, no Google services.
 - Permissions: Internet, notifications, foreground service, boot-completed.
 - Long-press on the page shows the locally stored log — works without network.

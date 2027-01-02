@@ -19,7 +19,7 @@ per Server-Sent-Events aufs Handy — inklusive Alarm, wenn die Verbindung selbs
 
 **Deutsch** · [English](README_EN.md)
 
-Version 1.2: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Rückblick,
+Version 1.3: signierte APK, Perzentil-Kalibrierung, Umkreis Hamburg, Rückblick,
 Offline-Bericht, lokales Protokoll in der App, Rate-Limits, Flugdaten über adsb.lol,
 GDELT je URL entdoppelt.
 
@@ -142,9 +142,9 @@ in der Webseite/App einzeln aufklappbar angezeigt.
 
 ## App herunterladen
 
-- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.2.apk)
+- **Direkt:** [`lagewarn-debug.apk`](https://github.com/PawelKowalsky/lagewarn/releases/latest/download/lagewarn-1.3.apk)
   (im Zweifel unter *Releases* → neueste Version → Assets)
-- Oder aus dem Repo: [`docs/lagewarn-1.2.apk`](docs/lagewarn-1.2.apk)
+- Oder aus dem Repo: [`docs/lagewarn-1.3.apk`](docs/lagewarn-1.3.apk)
 - Release-Seite: <https://github.com/PawelKowalsky/lagewarn/releases/latest>
 - Installieren: Einstellungen → *Unbekannte Quellen zulassen* → APK öffnen.
 - Benötigt Android 8.0+ (API 26). Debug-Signatur, keine Play-Dienste, keine Google-Abhängigkeiten.

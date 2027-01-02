@@ -1,0 +1,1 @@
+1.3: Versionskennung im WebView-UA aus Paketinfo
