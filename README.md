@@ -97,10 +97,10 @@ Einzelquelle auslöst: Flugverkehr fällt, Netzfrequenz bröckelt, IODA meldet A
 braucht zwei gleiche Messungen; gesenkt wird erst nach drei gleichen Messungen.
 Damit flackert die Skala nicht.
 
-**Basis.** Pro Quelle wird der Median derselben **Stunde am selben Wochentag** aus
-bis zu 21 Tagen gebildet (mindestens 6 Werte), ersatzweise der Tagesmedian.
-GDELT ist sonntags ruhig, OpenSky nachts dünn, GitHub am Wochenende tot — ohne
-diese Baseline wären das dauernd „Anomalien".
+**Basis.** Pro Quelle wird ausschließlich der Median derselben **Stunde am selben
+Wochentag** aus bis zu 21 Tagen gebildet (mindestens 6 Werte). Fehlt sie, gilt
+„Bezug lernt noch" und die Quelle bleibt auf 0 — lieber schweigen als mit einem
+Tagesmedian (Nacht und Tag gemischt) den normalen Tagesanstieg zum Alarm machen.
 
 **Lernphase.** Solange die Historie einer Quelle kürzer als 12 Stunden ist, gilt sie als
 „Bezug lernt noch" und kann allein keine Stufe auslösen (Verhältnisquellen bleiben 0);

@@ -125,33 +125,31 @@ def schemaiere(c):
 
 # ---------------------------------------------------------- Zeit-Baseline
 
-def bezug(name, tage=21, min_n=10):
-    """Median derselben Stunde am selben Wochentag, sonst Tagesmedian."""
+def bezug(name, tage=21, min_n=6):
+    """Vergleichsmaß: Median derselben Stunde (Wochentag + Stunde) aus bis zu 21 Tagen.
+
+    Nur die gleiche Stunde ist fair: eine Tagesmediane mischt Nacht und Tag und
+    macht aus dem normalen Tagesanstieg einen Fehlalarm. Fehlt die Stunde noch,
+    gilt "Bezug lernt noch" (Stufe 0) — lieber schweigen als falsch melden.
+    """
     jetzt = time.time()
     c = db()
     try:
         zeilen = list(c.execute(
             'SELECT ts, wert FROM basiswerte WHERE name=? AND ts>=? AND wert IS NOT NULL',
             (name, jetzt - tage * 86400)))
-    except Exception:
-        zeilen = []
-    c.close()
+    finally:
+        c.close()
     if not zeilen:
-        return None, 0, 'keine'
+        return None, 0, 'keine Werte'
     lt = time.localtime(jetzt)
     gleich = [(ts, w) for ts, w in zeilen
               if time.localtime(ts).tm_wday == lt.tm_wday and time.localtime(ts).tm_hour == lt.tm_hour]
-    # Gleiche Stunde gilt erst, wenn sie aus mindestens zwei KALENDERTAGEN stammt
     tage_gleich = len({time.strftime('%Y%m%d', time.localtime(ts)) for ts, _ in gleich})
-    if len(gleich) >= 6 and tage_gleich >= 2:
-        return statistics.median(w for _, w in gleich), len(gleich), 'gleiche Stunde/Wochentag'
-    alle = [(ts, w) for ts, w in zeilen]
-    if len(alle) >= min_n:
-        spanne = (max(ts for ts, _ in alle) - min(ts for ts, _ in alle)) / 3600.0
-        if spanne >= 12:
-            return statistics.median(w for _, w in alle), len(alle), 'Tagesmedian'
-        return None, len(alle), 'lernt noch (%.0f h Historie)' % spanne
-    return None, len(alle), 'keine'
+    if len(gleich) >= min_n:
+        return (statistics.median(w for _, w in gleich), len(gleich),
+                'gleiche Stunde, %d Tage' % tage_gleich)
+    return None, len(gleich), 'lernt noch (gleiche Stunde: %d Werte)' % len(gleich)
 
 
 def faktor_zu_stufe(verhaeltnis, s1=1.5, s2=2.5, s3=4.0):
