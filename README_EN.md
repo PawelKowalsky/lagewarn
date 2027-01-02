@@ -100,7 +100,7 @@ percentile rank in the last 30 days is added.
 | 15 | Markets oil/gold/VIX | Military | daily change | risk pricing, hours to days |
 | 16 | Polymarket | Military | escalation markets, sum of p(yes) | aggregated forecast |
 | 17 | Own services, external targets, DNS | Network | reachability | “my line” vs “the net” |
-| 18 | Grid frequency (Energy-Charts v1) | Network | Hz, 30-min cache | grid stress early sign |
+| 18 | Telegram crisis channels (`LABOR`) | Military | posts/60 min, posts with crisis keyword | social early-warning signal |
 | 19 | IODA | Network | outage events/hour | global disruptions |
 | 20 | Cloudflare Radar (token) | Network | verified traffic anomalies/24 h | worldwide outage patterns |
 

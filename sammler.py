@@ -804,6 +804,66 @@ def q_cf_radar():
                 basis='cf_verified', basis_wert=n)
 
 
+TG_KANAELE = ('ukrpravda_news', 'uniannet', 'war_monitor')
+
+
+def q_telegram():
+    """Telegram-Krisenkanaele (oeffentliche Vorschau t.me/s, ohne Login).
+
+    Gezaehlt: Beitraege der letzten 60 Minuten und solche mit Krisenstichwort.
+    Vergleich gegen die gleiche Tagesstunde; bis Basis da ist "lernt noch".
+    """
+    jetzt = time.time()
+    muster = re.compile(r'(?i)(атак|обстріл|ракет|дрон|вибух|тривог|attack|strike|missile|'
+                        r'drone|explosion|emergency|nato|angriff|rakete|evakuier)')
+    posts = 0
+    treffer = 0
+    je_kanal = []
+    for ch in TG_KANAELE:
+        try:
+            t = hole('https://t.me/s/' + ch, 20).decode('utf-8', 'replace')
+        except Exception:
+            continue
+        bloecke = t.split('tgme_widget_message_wrap')[1:]
+        n = 0
+        for b in bloecke:
+            m = re.search(r'<time datetime="([^"]+)"', b)
+            if not m:
+                continue
+            try:
+                ts = datetime.datetime.fromisoformat(m.group(1).replace('Z', '+00:00')).timestamp()
+            except Exception:
+                continue
+            if jetzt - ts > 3600:
+                continue
+            n += 1
+            d = re.search(r'class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', b, re.S)
+            txt = re.sub(r'<[^>]+>', ' ', d.group(1)) if d else ''
+            if muster.search(txt):
+                treffer += 1
+        posts += n
+        je_kanal.append('%s %d' % (ch, n))
+    if not je_kanal:
+        raise RuntimeError('keine Kanalantwort')
+    med, anzahl, wie = bezug('tg_posts')
+    faktor = (posts / med) if (med and med > 0) else None
+    lv = faktor_zu_stufe(faktor, 1.6, 2.5, 4.0)
+    if treffer >= 12:
+        lv = max(lv, 2)
+    elif treffer >= 6:
+        lv = max(lv, 1)
+    text = ('Telegram (%s): %d Beiträge in 60 min, davon %d mit Krisenstichwort'
+            % (', '.join(je_kanal), posts, treffer))
+    if faktor is not None:
+        text += ', Faktor %.2f gegen Bezug %.0f (%s)' % (faktor, med, wie)
+    else:
+        text += ' — Bezug lernt noch (%d Werte)' % anzahl
+    text += ' (Labor: soziales Frühwarnsignal, noch nicht als Alarmquelle freigegeben).'
+    return dict(level=lv, wert='%d/60min' % posts, text=text,
+                url='https://t.me/s/ukrpravda_news', labor=True,
+                basis='tg_posts', basis_wert=posts)
+
+
 def q_pizza():
     return dict(level=None, wert='keine Quelle',
                 text=('Pizza-Index: keine freie, belastbare Datenquelle (Google-Maps-Lieferdauer '
@@ -892,7 +952,7 @@ QUELLEN = [
     ('maerkte', 'militaer', 'Märkte Öl/Gold/VIX (Vorlauf)', q_maerkte, False, 5),
     ('polymarket', 'militaer', 'Polymarket Eskalation (Vorlauf)', q_polymarket, False, 10),
     ('eigen', 'netz', 'Eigene Dienste, Fremdziele, DNS', q_eigen, False, 2),
-    ('netzfrequenz', 'netz', 'Netzfrequenz Kontinentaleuropa', q_netzfrequenz, False, 30),
+    ('telegram', 'militaer', 'Telegram-Krisenkanäle (Labor)', q_telegram, True, 5),
     ('ioda', 'netz', 'IODA Internet-Ausfälle', q_ioda, False, 10),
     ('cf_radar', 'netz', 'Cloudflare Radar Anomalien', q_cf_radar, False, 10),
     ('gegenstelle', 'netz', 'Zweitinstanz (Gegenprobe)', q_gegenstelle, False, 2),
@@ -1070,6 +1130,13 @@ def main():
                 except Exception:
                     pass
     c.execute('DELETE FROM basiswerte WHERE ts < ?', (jetzt - 35 * 86400,))
+    # Quellen, die nicht mehr in der Liste stehen, auch aus Bestand und Blindliste entfernen
+    ids = [e['id'] for e in ergebnisse]
+    if ids:
+        platz = ','.join('?' * len(ids))
+        c.execute('DELETE FROM aktuell WHERE id NOT IN (%s)' % platz, ids)
+        c.execute('DELETE FROM blindstart WHERE id NOT IN (%s)' % platz, ids)
+        c.execute('DELETE FROM blindmail WHERE id NOT IN (%s)' % platz, ids)
 
     kandidaten = {}
     fusion = {}
